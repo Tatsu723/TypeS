@@ -114,15 +114,6 @@ Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settin
 - Deploy command に `wrangler d1 migrations apply` を入れないでください。Workers Builds が自動で作る API トークンには D1 を変更する権限がないため、ビルドが失敗します。
 - テーブルを変える PR（`migrations/` にファイルを追加したもの）をマージしたときだけ、手元で `npm run db:migrate:remote` を実行します。デプロイより先に実行してください。
 
---- | --- |
-| ブランチ | `main` |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler d1 migrations apply ts-app-daizen-db --remote && npx wrangler deploy` |
-
-これで PR をマージするたびに、テーブルの変更（`migrations/` に追加したもの）と画面・サーバーがまとめて公開されます。
-
-Project の「アプリurl」も新しい URL に書き換えておくと迷いません。
-
 ---
 
 ## 手元で動かす
