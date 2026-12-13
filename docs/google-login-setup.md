@@ -3,8 +3,7 @@
 Google でログインすると、学習の進捗と書きかけのコードがアカウント（Cloudflare D1）に保存され、ほかの端末でも続きから学べるようになります。
 コードはこのリポジトリに入っています。ここに書いてあるのは、**Google Cloud と Cloudflare の画面で、持ち主が 1 回だけ行う設定**です。
 
-> GitHub Pages（`https://tatsu723.github.io/ts-app-daizen/`）にはサーバーがないため、ログインボタンは出ません（これまでどおり localStorage だけで動きます）。
-> ログインを使うには、Cloudflare Workers で公開した URL を使います。
+> 公開先は Cloudflare Workers です（`https://ts-app-daizen.hirotatsu723.workers.dev`）。以前の GitHub Pages への自動公開は止めています。
 
 ## 仕組み（全体像）
 
@@ -107,12 +106,13 @@ Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settin
 | --- | --- |
 | ブランチ | `main` |
 | Build command | `npm run build` |
-| Deploy command | `npx wrangler d1 migrations apply ts-app-daizen-db --remote && npx wrangler deploy` |
+| Deploy command | `npx wrangler deploy`（既定のまま） |
+| Builds for non-production branches | オフ（PR ごとのプレビューは使わない） |
 
-これで PR をマージするたびに、テーブルの変更（`migrations/` に追加したもの）と画面・サーバーがまとめて公開されます。
+これで PR をマージするたびに、画面とサーバーが公開されます。
 
-Cloudflare に移ったあとは、GitHub Pages への公開（`.github/workflows/deploy-pages.yml`）は止めてもかまいません。残しておいてもログインなしの版として動きます。
-Project の「アプリurl」も新しい URL に書き換えておくと迷いません。
+- Deploy command に `wrangler d1 migrations apply` を入れないでください。Workers Builds が自動で作る API トークンには D1 を変更する権限がないため、ビルドが失敗します。
+- テーブルを変える PR（`migrations/` にファイルを追加したもの）をマージしたときだけ、手元で `npm run db:migrate:remote` を実行します。デプロイより先に実行してください。
 
 ---
 
@@ -141,7 +141,7 @@ Google のログインまで手元で試すときは、手順 3 で `http://loca
 
 | 症状 | 確かめること |
 | --- | --- |
-| ログインボタンが出ない | GitHub Pages や `npm run dev` で開いていないか。`/api/me` を開いて `{"user":null}` が返るか |
+| ログインボタンが出ない | `npm run dev` で開いていないか。`/api/me` を開いて `{"user":null}` が返るか |
 | 「Google ログインの設定がまだありません」 | 手順 4 のシークレット登録 |
 | Google の画面で `redirect_uri_mismatch` | 手順 3 のリダイレクト URI が公開 URL と完全に同じか |
 | ログイン後にトップへ戻り「ログインできませんでした」 | 10 分以上かかった、別のタブで始めた、などで確認用の Cookie が切れた。もう一度ログインする |

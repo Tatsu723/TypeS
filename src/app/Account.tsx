@@ -12,7 +12,7 @@ const SYNC_TEXT: Record<SyncStatus, string> = {
 /**
  * ヘッダーのアカウント欄。ログイン前は「ログイン」ボタン、ログイン後はアイコンを押すと
  * 名前・保存の状態・ログアウトを並べたメニュー（HIG の Pull-down menu / Popover）を出す。
- * ログインの仕組みがない環境（GitHub Pages など）では何も出さない。
+ * ログインの仕組みがない環境（vite だけの開発サーバーなど）では何も出さない。
  */
 export function AccountButton() {
   const auth = useAuth();
