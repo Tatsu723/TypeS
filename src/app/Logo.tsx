@@ -1,7 +1,7 @@
 /**
  * TSugite のロゴ。広い所と幅の狭い所で、2 種類の画像を使い分ける。
  * - variant="hero"  ：木の継ぎ手で組んだ「TSugite」の文字（LP の見出し）
- * - variant="header"：青い T と木の S を組み合わせた「TS」のマーク（ヘッダーなど幅の狭い所）
+ * - variant="header"：一部を青いペンキで塗った木の「TS」のマーク（ヘッダーなど幅の狭い所）
  *
  * 画像は scripts/logo/generate.py で scripts/logo/ の元画像から書き出す。
  */
