@@ -16,8 +16,6 @@
   --c-primary-hover: #2b6cb0;
   --c-primary-text: #2b6cb0; /* 小さい文字のリンク用（白背景で 4.5:1 以上） */
   --c-primary-soft: #e7f0fa;
-  --c-logo: #3178c6; /* ロゴ（src/app/Logo.tsx）の線 */
-  --c-logo-fold: #9cc3ec; /* ロゴの右下のめくれ */
   --c-on-primary: #ffffff;
   --c-accent: #0a7bbf; /* 太字などの強調：スカイブルー（白背景で 4.5:1 以上） */
   --c-nav-active: #1a7ad6; /* サイドバーで選択中の項目：やや明るめの青 */
@@ -61,8 +59,6 @@
 
 /* ダークモード：色はすべて変数経由なので、ここで上書きするだけで切り替わる */
 :root[data-theme='dark'] {
-  --c-logo: #62b4ff;
-  --c-logo-fold: #2b4a6b;
   --c-bg: #0b0f15;
   --c-bg-soft: #141b24;
   --c-bg-elevated: #141b24;
@@ -184,17 +180,13 @@ pre {
 .brand {
   min-width: 0;
 }
-.brand-name {
-  word-break: keep-all;
-  overflow-wrap: normal;
-}
 .brand:hover {
   text-decoration: none;
 }
-.brand-mark {
+.brand-logo {
   display: block;
-  width: 36px;
-  height: 36px;
+  width: auto;
+  height: 32px;
   flex-shrink: 0;
 }
 .header-nav {
@@ -1872,14 +1864,6 @@ pre {
   .header-progress-label {
     display: none;
   }
-  /* 狭い画面ではサイト名を小さめにする */
-  .brand {
-    white-space: normal;
-  }
-  .brand-name {
-    font-size: 13px;
-    line-height: 1.25;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -2342,15 +2326,8 @@ pre {
   }
 }
 @media (max-width: 380px) {
-  .brand-name {
-    min-width: 0;
-    font-size: 12px;
-    word-break: normal;
-    overflow-wrap: anywhere;
-  }
-  .brand-mark {
-    width: 30px;
-    height: 30px;
+  .brand-logo {
+    height: 28px;
   }
 }
 
@@ -2429,30 +2406,14 @@ pre {
   }
 }
 
-/* ---------- サイト名「TSugite」 ---------- */
+/* ---------- LP の見出し（ロゴ画像・読み・副題） ---------- */
 
-.wordmark {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-/* 先頭の TS をアクセントの青にして TypeScript を浮かび上がらせる */
-.wordmark-ts {
-  color: var(--c-primary-text);
-}
-.brand-name .wordmark {
-  font-size: 20px;
-}
 .hero-title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 14px;
   row-gap: 4px;
-}
-.hero-title .wordmark {
-  font-size: clamp(56px, 6vw, 88px);
-  line-height: 1;
 }
 /* 読み方の補足。名前の横に小さく添える */
 .hero-reading {
@@ -2470,14 +2431,8 @@ pre {
   letter-spacing: -0.01em;
 }
 @media (max-width: 640px) {
-  .brand-name .wordmark {
-    font-size: 19px;
-  }
   .home .hero h1.hero-title {
     justify-content: center;
-  }
-  .home .hero-title .wordmark {
-    font-size: 40px;
   }
   .hero-subtitle {
     font-size: 17px;
@@ -2485,17 +2440,18 @@ pre {
   }
 }
 
-/* LP の見出しのロゴ（巣のある大きいロゴ）。名前の左に置き、行の高さを広げすぎないよう上下を少し詰める */
+/* LP の見出しのロゴ（名前の入った木のロゴ画像）。読み「つぎて」はロゴの右下に添える */
 .hero-logo {
-  flex-shrink: 0;
-  width: clamp(88px, 8vw, 120px);
+  display: block;
+  flex-shrink: 1;
+  min-width: 0;
+  width: clamp(300px, 32vw, 480px);
   height: auto;
-  margin: -12px -2px -12px 0;
-  align-self: center;
+  /* 画像の左端の余白ぶんだけ寄せて、上の小見出しと左をそろえる */
+  margin-left: -2px;
 }
 @media (max-width: 640px) {
   .hero-logo {
-    width: 52px;
-    margin: -8px -2px -8px 0;
+    width: min(78vw, 320px);
   }
 }

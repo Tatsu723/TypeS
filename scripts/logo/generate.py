@@ -1,95 +1,83 @@
 """
-TSugite のロゴ（案 W1：ジェネリクス × 蜘蛛の巣）の画像を書き出す。
+TSugite のロゴから、サイトで使う画像を書き出す。
 
-    python3 scripts/logo/generate.py
+元の画像は 2 つ（どちらも背景が透明な PNG）。
+- scripts/logo/tsugite-source.png      … 木の継ぎ手で組んだ「TSugite」の文字（広い所で使うロゴ）
+- scripts/logo/tsugite-mark-source.png … 青い T と木の S を組み合わせた「TS」のマーク（幅の狭い所で使う）
+ロゴを差し替えるときは、これらを置き換えてから `python3 scripts/logo/generate.py` を実行する（Pillow が必要）。
 
-- public/favicon.svg        … 小サイズ用（< > と TS のみ）。ライト／ダークで色が切り替わる
-- public/favicon.png        … 上の PNG 版（SVG に対応していないブラウザ向け）
-- public/apple-touch-icon.png … ホーム画面のアイコン（白い背景に、巣のある大きいロゴ）
-- public/logo.svg           … 巣のある大きいロゴ（README や資料用）
+書き出すもの
+- src/assets/logo/tsugite.webp       … LP の大きいロゴ（幅 1200px。表示は最大 480px 程度）
+- src/assets/logo/tsugite-mark.webp  … ヘッダーのマーク（高さ 96px。表示は高さ 28〜32px）
+- public/logo.png                    … ロゴ全体（README や資料用。背景透明）
+- public/logo-mark.png               … マーク（README や資料用。背景透明）
+- public/favicon.png                 … ファビコン（マーク、64px）
+- public/apple-touch-icon.png        … ホーム画面のアイコン（白い背景にマーク、180px）
+- public/og-image.png                … SNS で共有したときの画像（白い台紙にロゴ全体、1200×630）
 
-画面の中のロゴは src/app/Logo.tsx（同じ形を CSS の色で描く）。形を変えたら両方を直す。
+画像のサイズ（width / height）は src/app/Logo.tsx の LOGO_SIZE にも書いてあるので、
+元の画像の縦横比が変わったら、出力に表示される値で書き換える。
 """
-import math
+
 from pathlib import Path
 
-import cairosvg
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-LIGHT = {'main': '#3178C6', 'fold': '#9CC3EC'}
-DARK = {'main': '#62B4FF', 'fold': '#2B4A6B'}
+SOURCE = ROOT / 'scripts/logo/tsugite-source.png'
+MARK_SOURCE = ROOT / 'scripts/logo/tsugite-mark-source.png'
 
-# TS の文字（参考ロゴを測って起こした形。字の座標 3..106 × 4..114）
-GLYPH_LINES = ('M12 4 L3 4 L3 31 L31 31 L31 114 L40 114 L40 23 L12 23 L12 12 L98 12 L98 47 L106 47 L106 4 Z '
-               'M98 67 L98 75 L106 83 L106 59 L59 59 L59 31 L79 31 L79 47 L87 47 L87 23 L50 23 L50 67 Z '
-               'M50 78 L50 114 L78 114 L72 108 L74 106 L59 106 L59 78 Z')
-GLYPH_FOLD = 'M98 75 L106 83 L106 86 L78 114 L72 108 L79 101 L79 86 L98 86 Z'
+src = Image.open(SOURCE).convert('RGBA')
 
-
-def glyph(height, color, fold):
-    """512 の枠の中心に、高さ height の TS を置く"""
-    s = height / 110
-    x0 = 256 - 103 * s / 2
-    y0 = 256 - height / 2
-    t = f'translate({x0:.2f} {y0:.2f}) scale({s:.5f}) translate(-3 -4)'
-    return (f'<g transform="{t}"><path d="{GLYPH_LINES}" fill="{color}" fill-rule="evenodd"/>'
-            f'<path d="{GLYPH_FOLD}" fill="{fold}"/></g>')
+# 文字のまわりの完全に透明な部分を切り落とす（ほぼ透明な画素は無視する）
+PAD = 4
 
 
-def brackets(color, w, h, sw, opacity, lx, rx):
-    top, bottom = 256 - h / 2, 256 + h / 2
-    common = f'stroke="{color}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}"'
-    return (f'<path d="M{lx + w} {top} L{lx} 256 L{lx + w} {bottom}" {common}/>'
-            f'<path d="M{rx} {top} L{rx + w} 256 L{rx} {bottom}" {common}/>')
+def trimmed(img: Image.Image) -> Image.Image:
+    left, top, right, bottom = img.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
+    return img.crop((left - PAD, top - PAD, right + PAD, bottom + PAD))
 
 
-def web(color):
-    """8 本の放射線と、中心へ少したるむ 3 重の輪"""
-    cx = cy = 256
-    out = []
-    angles = [math.radians(-90 + 45 * i) for i in range(8)]
-    for a in angles:
-        out.append(f'<path d="M{cx + 150 * math.cos(a):.0f} {cy + 150 * math.sin(a):.0f} '
-                   f'L{cx + 248 * math.cos(a):.0f} {cy + 248 * math.sin(a):.0f}" '
-                   f'stroke="{color}" stroke-width="6" stroke-linecap="round" opacity="0.55"/>')
-    for r in (166, 206, 240):
-        pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in angles]
-        d = f'M{pts[0][0]:.0f} {pts[0][1]:.0f}'
-        for i in range(8):
-            p, q = pts[i], pts[(i + 1) % 8]
-            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
-            d += f' Q{mx + (cx - mx) * 0.1:.0f} {my + (cy - my) * 0.1:.0f} {q[0]:.0f} {q[1]:.0f}'
-        out.append(f'<path d="{d}" stroke="{color}" stroke-width="5" stroke-linejoin="round" opacity="0.42"/>')
-    return ''.join(out)
+logo = trimmed(src)
+mark = trimmed(Image.open(MARK_SOURCE).convert('RGBA'))
+print('logo size', logo.size, 'mark size', mark.size)
 
 
-def full_mark(c):
-    return web(c['main']) + brackets(c['main'], 36, 88, 14, 0.7, 138, 338) + glyph(136, c['main'], c['fold'])
+def resized(img: Image.Image, width: int | None = None, height: int | None = None) -> Image.Image:
+    w, h = img.size
+    if width is None:
+        width = round(w * height / h)
+    if height is None:
+        height = round(h * width / w)
+    return img.resize((width, height), Image.LANCZOS)
 
 
-def small_mark(c):
-    return brackets(c['main'], 42, 100, 22, 0.85, 118, 352) + glyph(156, c['main'], c['fold'])
+assets = ROOT / 'src/assets/logo'
+assets.mkdir(parents=True, exist_ok=True)
+large = resized(logo, width=1200)
+large.save(assets / 'tsugite.webp', quality=88, method=6)
+small = resized(mark, height=96)
+small.save(assets / 'tsugite-mark.webp', quality=90, method=6)
+print('tsugite.webp', large.size, 'tsugite-mark.webp', small.size)
+
+large.save(ROOT / 'public/logo.png')
+resized(mark, width=600).save(ROOT / 'public/logo-mark.png')
 
 
-def svg(body, view='0 0 512 512', size=512, extra=''):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="{view}" fill="none">'
-            f'{extra}{body}</svg>')
+def square(img: Image.Image, size: int, margin: float, background: tuple[int, int, int, int]) -> Image.Image:
+    inner = round(size * (1 - 2 * margin))
+    fitted = img.copy()
+    fitted.thumbnail((inner, inner), Image.LANCZOS)
+    canvas = Image.new('RGBA', (size, size), background)
+    canvas.alpha_composite(fitted, ((size - fitted.width) // 2, (size - fitted.height) // 2))
+    return canvas
 
 
-SMALL_VIEW = '106 106 300 300'
+square(mark, 64, 0.0, (0, 0, 0, 0)).save(ROOT / 'public/favicon.png')
+square(mark, 180, 0.1, (255, 255, 255, 255)).convert('RGB').save(ROOT / 'public/apple-touch-icon.png')
 
-# ファビコン（SVG）：OS のダークモードに合わせて色を切り替える
-fav_body = small_mark({'main': 'var(--m)', 'fold': 'var(--f)'})
-fav_style = ('<style>svg{--m:#3178C6;--f:#9CC3EC}'
-             '@media (prefers-color-scheme: dark){svg{--m:#62B4FF;--f:#2B4A6B}}</style>')
-(ROOT / 'public/favicon.svg').write_text(svg(fav_body, SMALL_VIEW, 300, fav_style) + '\n')
-cairosvg.svg2png(bytestring=svg(small_mark(LIGHT), SMALL_VIEW, 300).encode(),
-                 write_to=str(ROOT / 'public/favicon.png'), output_width=64, output_height=64)
-
-# ホーム画面のアイコン：iOS は透過部分を黒くするので、白い背景に余白をとって置く
-icon = svg(f'<rect x="-40" y="-40" width="592" height="592" fill="#FFFFFF"/>{full_mark(LIGHT)}', '-40 -40 592 592', 592)
-cairosvg.svg2png(bytestring=icon.encode(), write_to=str(ROOT / 'public/apple-touch-icon.png'),
-                 output_width=180, output_height=180)
-
-(ROOT / 'public/logo.svg').write_text(svg(full_mark(LIGHT)) + '\n')
-print('ok')
+og = Image.new('RGBA', (1200, 630), (255, 255, 255, 255))
+og_logo = resized(logo, width=1000)
+og.alpha_composite(og_logo, ((1200 - og_logo.width) // 2, (630 - og_logo.height) // 2))
+og.convert('RGB').save(ROOT / 'public/og-image.png')
+print('done')

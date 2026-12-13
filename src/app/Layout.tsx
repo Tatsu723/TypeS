@@ -6,8 +6,7 @@ import { chapterStatus, progress, useProgress } from '../progress/store';
 import { toggleTheme, useTheme } from '../theme/store';
 import { SearchBox } from './Search';
 import { AccountButton } from './Account';
-import { TSugiteWordmark } from './Brand';
-import { LogoMark } from './Logo';
+import { Logo } from './Logo';
 import { useAuth } from '../progress/sync';
 
 const SIDEBAR_HIDDEN_KEY = 'ts-app-daizen:sidebar-hidden';
@@ -42,10 +41,7 @@ export function Layout({ sidebar = true }: { sidebar?: boolean }) {
           </button>
         )}
         <Link to="/" className="brand" aria-label="TSugite（つぎて） トップへ">
-          <LogoMark className="brand-mark" size={36} />
-          <span className="brand-name">
-            <TSugiteWordmark />
-          </span>
+          <Logo variant="header" className="brand-logo" />
         </Link>
         <EditionSwitcher className="header-nav" />
         <OverallProgress />

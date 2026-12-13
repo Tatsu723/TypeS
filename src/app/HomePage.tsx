@@ -3,8 +3,7 @@ import { Link } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import { chapterStatus, useProgress } from '../progress/store';
 import { Icon, useTsProgress } from './Layout';
-import { TSugiteWordmark } from './Brand';
-import { LogoMark } from './Logo';
+import { Logo } from './Logo';
 
 export function HomePage() {
   const p = useProgress();
@@ -25,8 +24,7 @@ export function HomePage() {
       <section className="hero">
         <p className="hero-eyebrow">ブラウザだけで、型を書きながら学ぶ</p>
         <h1 className="hero-title">
-          <LogoMark variant="full" className="hero-logo" size={120} />
-          <TSugiteWordmark />
+          <Logo variant="hero" className="hero-logo" />
           <span className="hero-reading">つぎて</span>
           <span className="hero-subtitle">TypeScriptから始めるアプリ開発のTips</span>
         </h1>
