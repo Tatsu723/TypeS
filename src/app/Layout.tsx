@@ -141,11 +141,15 @@ function Footer({ compact }: { compact: boolean }) {
     </button>
   );
   if (compact) {
+    const compactNote = signedIn ? '学習の進捗と書きかけのコードは、アカウントに保存されます。' : note(auth.status);
     return (
       <footer className="app-footer compact">
         <div className="footer-inner">
+          {/* LP のフッターは、ログイン状態で文の長さが変わっても高さが変わらないよう 1 行に収める（入りきらない分は … で省略） */}
           <p className="footer-note">
-            {signedIn ? '学習の進捗と書きかけのコードは、アカウントに保存されます。' : note(auth.status)}
+            <span className="footer-note-text" title={compactNote}>
+              {compactNote}
+            </span>
             {reset}
           </p>
           <p className="footer-legal">

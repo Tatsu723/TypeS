@@ -435,6 +435,33 @@ pre {
   padding: 0;
   border: none;
 }
+/* LP の 1 行フッター：ログイン状態で案内文の長さが変わっても、折り返さず高さ 52px のままにする */
+.app-footer.compact .footer-inner {
+  flex-wrap: nowrap;
+  height: 52px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.app-footer.compact .footer-note {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.app-footer.compact .footer-note-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-footer.compact .footer-reset {
+  flex-shrink: 0;
+}
+.app-footer.compact .footer-legal {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 .app-footer.compact .footer-legal {
   margin: 0;
   padding: 0;
@@ -1845,13 +1872,17 @@ pre {
   .hero h1 {
     font-size: clamp(30px, 8vw, 56px);
   }
-  /* 円形ナビは画面の高さに合わせて大きさを決め、LP が画面1つに収まるようにする */
+  /* 円形ナビは画面の高さに合わせて大きさを決め、LP が画面1つに収まるようにする。
+     560px はヘッダー・フッター・見出し（ロゴ・副題）・説明・ボタンの高さの合計の目安 */
   .hero .hub {
-    width: clamp(340px, calc((100svh - 560px) * 1.267), 760px);
+    width: clamp(240px, calc((100svh - 560px) * 1.267), 760px);
     max-width: 100%;
     margin: 0 auto;
   }
   .hero-actions {
+    justify-content: center;
+  }
+  .home .hero h1.hero-title {
     justify-content: center;
   }
 
@@ -2166,6 +2197,39 @@ pre {
   .home .hub-center-eyebrow {
     display: none;
   }
+  /* 上の 900px 以下の指定より後ろに置き、余白と間隔を確実に詰める */
+  .home .hero {
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .home .hero-logo {
+    width: min(64vw, 260px);
+  }
+  /* ボタンを 1 行に収める。周辺知識編へは、すぐ上の円形ナビからも行ける */
+  .home .hero-actions .text-link {
+    display: none;
+  }
+}
+
+/* 背の低いタブレット幅（1 列に積む幅で高さが 700px 以下）：見出しまわりを詰めて画面 1 つに収める */
+@media (min-width: 641px) and (max-width: 900px) and (max-height: 700px) {
+  .home .hero-eyebrow {
+    display: none;
+  }
+  .home .hero {
+    gap: 12px;
+    padding: 12px 20px;
+  }
+  .home .hero .lead {
+    font-size: 15px;
+  }
+  .home .hero-logo {
+    width: min(40vw, 260px);
+  }
+  /* 円形ナビの字が読める大きさ（幅 300px）は保ち、見出しまわりを詰めたぶんを円形ナビに回す */
+  .home .hero .hub {
+    width: clamp(300px, calc((100svh - 390px) * 1.267), 760px);
+  }
 }
 
 /* ---------- アカウント（Google ログイン） ---------- */
@@ -2449,6 +2513,13 @@ pre {
   height: auto;
   /* 画像の左端の余白ぶんだけ寄せて、上の小見出しと左をそろえる */
   margin-left: -2px;
+}
+/* 1 列に積むタブレット幅：見出しを中央にそろえるので、ロゴの左寄せは外す */
+@media (max-width: 900px) {
+  .hero-logo {
+    width: min(64vw, 380px);
+    margin-left: 0;
+  }
 }
 @media (max-width: 640px) {
   .hero-logo {
