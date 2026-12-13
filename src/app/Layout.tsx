@@ -6,7 +6,7 @@ import { chapterStatus, progress, useProgress } from '../progress/store';
 import { toggleTheme, useTheme } from '../theme/store';
 import { SearchBox } from './Search';
 import { AccountButton } from './Account';
-import { TypeSWordmark } from './Brand';
+import { TSugiteWordmark } from './Brand';
 import { LogoMark } from './Logo';
 import { useAuth } from '../progress/sync';
 
@@ -41,10 +41,10 @@ export function Layout({ sidebar = true }: { sidebar?: boolean }) {
             <Icon name="menu" />
           </button>
         )}
-        <Link to="/" className="brand" aria-label="TypeS（チップス） トップへ">
+        <Link to="/" className="brand" aria-label="TSugite（つぎて） トップへ">
           <LogoMark className="brand-mark" size={36} />
           <span className="brand-name">
-            <TypeSWordmark />
+            <TSugiteWordmark />
           </span>
         </Link>
         <EditionSwitcher className="header-nav" />

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const DEFAULT_TITLE = 'TypeS（チップス）｜TypeScriptから始めるアプリ開発のTips';
+const DEFAULT_TITLE = 'TSugite（つぎて）｜TypeScriptから始めるアプリ開発のTips';
 
 /**
  * ページの <title> と説明文を、そのページのものにする（離れたら元に戻す）。
@@ -10,7 +10,7 @@ export function usePageMeta(title: string | null, description?: string) {
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     const before = { title: document.title, description: meta?.content };
-    document.title = title ? `${title}｜TypeS（チップス）` : DEFAULT_TITLE;
+    document.title = title ? `${title}｜TSugite（つぎて）` : DEFAULT_TITLE;
     if (meta && description) meta.content = description;
     return () => {
       document.title = before.title;
