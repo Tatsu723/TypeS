@@ -1,17 +1,16 @@
 /**
- * TSugite のロゴ（木の継ぎ手で組んだ「TSugite」の文字。先頭の T の上だけが TypeScript の青）。
- * 名前の文字も入ったロゴなので、ヘッダーと LP ではこの画像だけで名前を表す。
+ * TSugite のロゴ。広い所と幅の狭い所で、2 種類の画像を使い分ける。
+ * - variant="hero"  ：木の継ぎ手で組んだ「TSugite」の文字（LP の見出し）
+ * - variant="header"：青い T と木の S を組み合わせた「TS」のマーク（ヘッダーなど幅の狭い所）
  *
- * 画像は scripts/logo/generate.py で scripts/logo/tsugite-source.png から書き出す。
- * - variant="header"：ヘッダー用の小さい画像
- * - variant="hero"  ：LP の見出し用の大きい画像
+ * 画像は scripts/logo/generate.py で scripts/logo/ の元画像から書き出す。
  */
 import logoLarge from '../assets/logo/tsugite.webp';
-import logoSmall from '../assets/logo/tsugite-sm.webp';
+import logoMark from '../assets/logo/tsugite-mark.webp';
 
 /** 書き出した画像の大きさ（縦横比を保つため、img の width / height に入れる） */
 const LOGO_SIZE = {
-  header: { src: logoSmall, width: 269, height: 72 },
+  header: { src: logoMark, width: 151, height: 96 },
   hero: { src: logoLarge, width: 1200, height: 321 },
 } as const;
 
