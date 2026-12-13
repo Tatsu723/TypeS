@@ -8,7 +8,7 @@
 
 ```bash
 npm install
-npm run dev        # 開発サーバー（http://localhost:5173）
+npm run dev        # 開発サーバー（画面 + API、http://localhost:5173）
 npm run check      # 型チェック + 演習問題の検証 + 本文コード例の検証
 npm run build      # 本番ビルド（dist/）
 npm run deploy     # Cloudflare Workers（画面 + API）へ公開
