@@ -351,9 +351,22 @@ pre {
 .app-content {
   flex: 1;
 }
-/* LP は .home 自身の高さで画面に収めるので、本文の列の最小の高さは使わない */
+/* LP：ヘッダー・本文・フッターを縦に並べて画面の高さちょうどにし、残りを .home が埋める。
+   フッターが折り返して高くなっても、はみ出してスクロールが出ないようにする */
+.app:has(.home) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.app:has(.home) .app-body {
+  flex: 1;
+}
 .app-main:has(.home) {
   min-height: 0;
+}
+.app-content:has(> .home) {
+  display: flex;
+  flex-direction: column;
 }
 
 /* ---------- フッター ---------- */
@@ -445,7 +458,9 @@ pre {
 /* ダークテーマでは本文の背景がすでに暗いので、さらに黒くして細い線で境目を示す */
 :root[data-theme='dark'] .app-footer {
   --footer-bg: #000000;
-  border-top: 0.5px solid var(--c-separator);
+  /* 背景と分ける線。border だと高さが 1px 増えて、ライトモードとレイアウトがずれる（LP がはみ出してスクロールバーが出る）ので、
+     場所を取らない inset の影で描く */
+  box-shadow: inset 0 0.5px 0 var(--c-separator);
 }
 /* 狭い画面ではリンクを縦に並べ、区切り線は出さない */
 @media (max-width: 640px) {
@@ -1431,9 +1446,8 @@ pre {
 
 /* LP は画面1つに収める：ヘッダーと1行のフッターを除いた高さいっぱいに、内容を上下中央に置く */
 .home {
-  --home-footer-h: 52px;
+  flex: 1;
   background: var(--c-bg-soft);
-  min-height: calc(100svh - var(--header-h) - var(--home-footer-h));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2403,4 +2417,10 @@ pre {
 }
 .account-delete:hover {
   text-decoration: underline;
+}
+/* 狭い画面の LP では、フッターを 1 行に収めるため「Copyright」の語を省く（© は残す） */
+@media (max-width: 480px) {
+  .footer-copyright-word {
+    display: none;
+  }
 }

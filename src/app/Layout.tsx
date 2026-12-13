@@ -154,7 +154,9 @@ function Footer({ compact }: { compact: boolean }) {
           <p className="footer-legal">
             <Link to="/terms">利用規約</Link>
             <Link to="/privacy">プライバシーポリシー</Link>
-            <span>Copyright © {new Date().getFullYear()} Tatsu723</span>
+            <span>
+              <span className="footer-copyright-word">Copyright </span>© {new Date().getFullYear()} Tatsu723
+            </span>
           </p>
         </div>
       </footer>
