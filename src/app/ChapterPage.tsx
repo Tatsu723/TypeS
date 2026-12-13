@@ -8,6 +8,7 @@ import { chapterPath, findChapter } from '../content/curriculum';
 import type { ChapterMeta } from '../content/types';
 import { progress, useProgress } from '../progress/store';
 import type { SearchNavState } from './Search';
+import { usePageMeta } from './usePageMeta';
 
 export default function ChapterPage() {
   const { edition, chapterId } = useParams();
@@ -37,6 +38,7 @@ function ChapterView({ chapter, prev, next }: ViewProps) {
   const Body = useMemo(() => (chapter.load ? lazy(chapter.load as () => Promise<{ default: ComponentType }>) : null), [chapter]);
   const solvedCount = chapter.exercises.filter((e) => p.solved[e.id]).length;
   useScrollToSearchHeading(articleRef);
+  usePageMeta(`${chapter.title}｜${chapter.edition === 'ts' ? 'TypeScript編' : '周辺知識編'}`, chapter.goal);
 
   return (
     <ChapterContext.Provider value={{ chapterId: chapter.id }}>

@@ -18,6 +18,7 @@ npm run deploy     # Cloudflare Workers（画面 + API）へ公開
 ```
 
 Google ログイン（進捗をアカウントに保存）の準備と、手元での動かし方は [docs/google-login-setup.md](docs/google-login-setup.md) にまとめています。
+Google 検索に載せるための設定（Search Console など）は [docs/seo.md](docs/seo.md) にまとめています。
 
 ## 技術構成（仕様書 2章）
 

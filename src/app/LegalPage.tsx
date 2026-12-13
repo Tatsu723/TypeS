@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { usePageMeta } from './usePageMeta';
 import { Link } from 'react-router';
 
 const SITE = 'TypeS';
@@ -8,13 +9,9 @@ const ENACTED = '2026年12月12日';
 
 /** 利用規約・プライバシーポリシーの共通の枠（章ページと同じ本文の見た目にそろえる） */
 function LegalLayout({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+  usePageMeta(title);
   useEffect(() => {
-    const before = document.title;
-    document.title = `${title} | ${SITE}`;
     window.scrollTo(0, 0);
-    return () => {
-      document.title = before;
-    };
   }, [title]);
   return (
     <div className="legal-layout">
