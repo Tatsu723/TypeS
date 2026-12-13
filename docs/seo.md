@@ -18,9 +18,9 @@
 ### 1. Google Search Console にサイトを登録する
 
 1. [Google Search Console](https://search.google.com/search-console) を開き、**プロパティを追加** を押します。
-2. **ドメイン** を選び、`tsugite.app` と入力します。
+2. **ドメイン** を選び、`types-tips.app` と入力します。
 3. 表示された TXT レコード（`google-site-verification=...`）をコピーします。
-4. Cloudflare ダッシュボードの tsugite.app → **DNS** → **Records** → **Add record** で、次のように追加します。
+4. Cloudflare ダッシュボードの types-tips.app → **DNS** → **Records** → **Add record** で、次のように追加します。
    - Type：`TXT`
    - Name：`@`
    - Content：コピーした値
@@ -28,25 +28,25 @@
 
 ### 2. サイトマップを送る
 
-Search Console の **サイトマップ** で `https://tsugite.app/sitemap.xml` と入力して **送信** します。
+Search Console の **サイトマップ** で `https://types-tips.app/sitemap.xml` と入力して **送信** します。
 
 ### 3. 早く載せたいページの登録をリクエストする（任意）
 
 Search Console 上部の検索窓（URL 検査）に、次のページを入れて **インデックス登録をリクエスト** を押します。
 
-- `https://tsugite.app/`
-- いくつかの章（例：`https://tsugite.app/learn/ts/ch00`）
+- `https://types-tips.app/`
+- いくつかの章（例：`https://types-tips.app/learn/ts/ch00`）
 
 検索結果に出るまでは、数日〜数週間かかります。
 
 ### 4. （おすすめ）workers.dev の URL を止める
 
-同じ内容が `ts-app-daizen.hirotatsu723.workers.dev` でも開けると、検索エンジンにとって重複になります。canonical で `tsugite.app` が正しい URL だと伝えてあるので問題は起きにくいですが、止めておくとより確実です。
+同じ内容が `ts-app-daizen.hirotatsu723.workers.dev` でも開けると、検索エンジンにとって重複になります。canonical で `types-tips.app` が正しい URL だと伝えてあるので問題は起きにくいですが、止めておくとより確実です。
 
 Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settings → **Domains & Routes** で、`workers.dev` を **Disable** にします。
 
 ## 検索に出やすくするために（今後）
 
-- **外部からのリンク**：note・X・サークルの紹介ページなどから `https://tsugite.app/` にリンクすると、見つけてもらいやすくなります。
+- **外部からのリンク**：note・X・サークルの紹介ページなどから `https://types-tips.app/` にリンクすると、見つけてもらいやすくなります。
 - **名前の書き方**：紹介するときは「TSugite（つぎて）」と、読み方を添えて書きます。「つぎて」でも探せるようになります。
-- **確認のしかた**：`site:tsugite.app` で Google 検索すると、登録されたページの一覧を確かめられます。
+- **確認のしかた**：`site:types-tips.app` で Google 検索すると、登録されたページの一覧を確かめられます。

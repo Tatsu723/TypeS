@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Plugin } from 'vite';
 
-export const SITE_URL = 'https://tsugite.app';
+export const SITE_URL = 'https://types-tips.app';
 const SITE_NAME = 'TSugite';
 const SITE_TITLE_SUFFIX = 'TSugite（つぎて）';
 
