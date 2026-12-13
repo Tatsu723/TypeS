@@ -4,10 +4,10 @@ import { allChapters, chapterPath, editions } from '../content/curriculum';
 import type { ChapterMeta, ChapterStatus } from '../content/types';
 import { chapterStatus, progress, useProgress } from '../progress/store';
 import { toggleTheme, useTheme } from '../theme/store';
-import logoUrl from '../assets/logo.png';
 import { SearchBox } from './Search';
 import { AccountButton } from './Account';
 import { TypeSWordmark } from './Brand';
+import { LogoMark } from './Logo';
 import { useAuth } from '../progress/sync';
 
 const SIDEBAR_HIDDEN_KEY = 'ts-app-daizen:sidebar-hidden';
@@ -42,7 +42,7 @@ export function Layout({ sidebar = true }: { sidebar?: boolean }) {
           </button>
         )}
         <Link to="/" className="brand" aria-label="TypeS（チップス） トップへ">
-          <img className="brand-mark" src={logoUrl} alt="" width={36} height={36} />
+          <LogoMark className="brand-mark" size={36} />
           <span className="brand-name">
             <TypeSWordmark />
           </span>

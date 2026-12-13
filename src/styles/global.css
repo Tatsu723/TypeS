@@ -16,6 +16,8 @@
   --c-primary-hover: #2b6cb0;
   --c-primary-text: #2b6cb0; /* 小さい文字のリンク用（白背景で 4.5:1 以上） */
   --c-primary-soft: #e7f0fa;
+  --c-logo: #3178c6; /* ロゴ（src/app/Logo.tsx）の線 */
+  --c-logo-fold: #9cc3ec; /* ロゴの右下のめくれ */
   --c-on-primary: #ffffff;
   --c-accent: #0a7bbf; /* 太字などの強調：スカイブルー（白背景で 4.5:1 以上） */
   --c-nav-active: #1a7ad6; /* サイドバーで選択中の項目：やや明るめの青 */
@@ -59,6 +61,8 @@
 
 /* ダークモード：色はすべて変数経由なので、ここで上書きするだけで切り替わる */
 :root[data-theme='dark'] {
+  --c-logo: #62b4ff;
+  --c-logo-fold: #2b4a6b;
   --c-bg: #0b0f15;
   --c-bg-soft: #141b24;
   --c-bg-elevated: #141b24;
@@ -2478,5 +2482,20 @@ pre {
   .hero-subtitle {
     font-size: 17px;
     margin-top: 2px;
+  }
+}
+
+/* LP の見出しのロゴ（巣のある大きいロゴ）。名前の左に置き、行の高さを広げすぎないよう上下を少し詰める */
+.hero-logo {
+  flex-shrink: 0;
+  width: clamp(88px, 8vw, 120px);
+  height: auto;
+  margin: -12px -2px -12px 0;
+  align-self: center;
+}
+@media (max-width: 640px) {
+  .hero-logo {
+    width: 52px;
+    margin: -8px -2px -8px 0;
   }
 }

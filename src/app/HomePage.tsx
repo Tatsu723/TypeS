@@ -4,6 +4,7 @@ import { allChapters, chapterPath, editions } from '../content/curriculum';
 import { chapterStatus, useProgress } from '../progress/store';
 import { Icon, useTsProgress } from './Layout';
 import { TypeSWordmark } from './Brand';
+import { LogoMark } from './Logo';
 
 export function HomePage() {
   const p = useProgress();
@@ -24,6 +25,7 @@ export function HomePage() {
       <section className="hero">
         <p className="hero-eyebrow">ブラウザだけで、型を書きながら学ぶ</p>
         <h1 className="hero-title">
+          <LogoMark variant="full" className="hero-logo" size={120} />
           <TypeSWordmark />
           <span className="hero-reading">チップス</span>
           <span className="hero-subtitle">TypeScriptから始めるアプリ開発のTips</span>
