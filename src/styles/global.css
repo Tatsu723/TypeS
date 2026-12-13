@@ -1868,7 +1868,7 @@ pre {
   .header-progress-label {
     display: none;
   }
-  /* 狭い画面ではサイト名を「TypeScriptから始める／アプリ開発大全」の 2 行にする */
+  /* 狭い画面ではサイト名を小さめにする */
   .brand {
     white-space: normal;
   }
@@ -2422,5 +2422,61 @@ pre {
 @media (max-width: 480px) {
   .footer-copyright-word {
     display: none;
+  }
+}
+
+/* ---------- サイト名「TypeS」 ---------- */
+
+.wordmark {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* T と S をアクセントの青にして「TS」を浮かび上がらせる */
+.wordmark-ts {
+  color: var(--c-primary-text);
+}
+.brand-name .wordmark {
+  font-size: 20px;
+}
+.hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+  row-gap: 4px;
+}
+.hero-title .wordmark {
+  font-size: clamp(56px, 6vw, 88px);
+  line-height: 1;
+}
+/* 読み方の補足。名前の横に小さく添える */
+.hero-reading {
+  font-size: clamp(15px, 1.4vw, 19px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--c-muted);
+}
+.hero-subtitle {
+  flex-basis: 100%;
+  margin-top: 8px;
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 640px) {
+  .brand-name .wordmark {
+    font-size: 19px;
+  }
+  .home .hero h1.hero-title {
+    justify-content: center;
+  }
+  .home .hero-title .wordmark {
+    font-size: 40px;
+  }
+  .hero-subtitle {
+    font-size: 17px;
+    margin-top: 2px;
   }
 }
