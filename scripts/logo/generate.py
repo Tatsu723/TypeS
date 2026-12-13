@@ -2,8 +2,9 @@
 TSugite のロゴから、サイトで使う画像を書き出す。
 
 元の画像は 2 つ（どちらも背景が透明な PNG）。
-- scripts/logo/tsugite-source.png      … 木の継ぎ手で組んだ「TSugite」の文字（広い所で使うロゴ）
-- scripts/logo/tsugite-mark-source.png … 青い T と木の S を組み合わせた「TS」のマーク（幅の狭い所で使う）
+- scripts/logo/tsugite-source.png      … 木のピースを継ぎ手で組んだ「TSugite」の文字。T と S の一部を青いペンキで塗ったもの（広い所で使う）
+- scripts/logo/tsugite-mark-source.png … 立体の木の「TS」のマーク。同じく一部を青いペンキで塗ったもの（幅の狭い所で使う）
+元の画像が白い背景のときは、先に `python3 scripts/logo/remove_white_bg.py 入力.png 出力.png` で背景を抜く。
 ロゴを差し替えるときは、これらを置き換えてから `python3 scripts/logo/generate.py` を実行する（Pillow が必要）。
 
 書き出すもの
