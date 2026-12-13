@@ -1,6 +1,6 @@
 # TSugite（つぎて）— TypeScriptから始めるアプリ開発のTips
 
-https://tsugite.app/
+https://types-tips.app/
 
 プログラミング初学者が TypeScript を軸に学ぶための学習 Web アプリです。
 名前の「TSugite」は TS（TypeScript）と「継ぎ手」を重ねたもので、「つぎて」と読みます。木材をしっかり組み合わせる継ぎ手のように、TypeScript を軸にアプリ開発の知識をつないでいく教材です（旧名「TypeS（チップス）」「TypeScriptから始めるアプリ開発大全」）。
@@ -19,7 +19,6 @@ npm run deploy     # Cloudflare Workers（画面 + API）へ公開
 
 Google ログイン（進捗をアカウントに保存）の準備と、手元での動かし方は [docs/google-login-setup.md](docs/google-login-setup.md) にまとめています。
 Google 検索に載せるための設定（Search Console など）は [docs/seo.md](docs/seo.md) にまとめています。
-旧ドメイン（types-tips.app）からの移行手順は [docs/domain-change.md](docs/domain-change.md) にまとめています。
 
 ## 技術構成（仕様書 2章）
 

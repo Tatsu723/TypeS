@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://tsugite.app/sitemap.xml
+Sitemap: https://types-tips.app/sitemap.xml
