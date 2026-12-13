@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm run db:migrate:local && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && concurrently -k -n api,web -c yellow,cyan \"wrangler dev --port 8787\" vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -14,7 +14,8 @@
     "dev:api": "wrangler dev --port 8787",
     "db:migrate:local": "wrangler d1 migrations apply ts-app-daizen-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply ts-app-daizen-db --remote",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "dev:web": "vite"
   },
   "dependencies": {
     "@mdx-js/react": "^3.1.1",
@@ -33,6 +34,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "concurrently": "^10.1.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
     "vite": "^7.1.0",

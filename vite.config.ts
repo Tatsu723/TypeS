@@ -12,4 +12,10 @@ export default defineConfig({
     searchIndexPlugin(),
   ],
   worker: { format: 'es' },
+  server: {
+    // /api は wrangler dev（server/index.ts、http://localhost:8787）に回す。npm run dev が両方を起動する。
+    // Host はそのまま渡すので、サーバーから見ても http://localhost:5173 で開かれているように見える
+    // （Google から戻ってくる先も http://localhost:5173/api/auth/google/callback になる）
+    proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } },
+  },
 });

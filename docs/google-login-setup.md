@@ -77,10 +77,10 @@ npm run deploy
    - 名前：`ts-app-daizen`
    - 承認済みの JavaScript 生成元：
      - `https://（公開 URL のドメイン）`
-     - `http://localhost:8787`（手元で試す場合）
+     - `http://localhost:5173`（手元で試す場合）
    - 承認済みのリダイレクト URI：
      - `https://（公開 URL のドメイン）/api/auth/google/callback`
-     - `http://localhost:8787/api/auth/google/callback`（手元で試す場合）
+     - `http://localhost:5173/api/auth/google/callback`（手元で試す場合）
 7. 作成すると **クライアント ID** と **クライアント シークレット** が表示されます。シークレットはこの画面でしか全文を見られないので、次の手順ですぐに登録します。
 
 > リダイレクト URI は 1 文字でも違うと `redirect_uri_mismatch` になります。末尾の `/` の有無や `http` / `https` に注意してください。
@@ -118,7 +118,7 @@ Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settin
 
 ## 手元で動かす
 
-Google のログインまで手元で試すときは、手順 3 で `http://localhost:8787` を登録しておきます。
+Google のログインまで手元で試すときは、手順 3 で `http://localhost:5173` を登録しておきます。
 
 1. リポジトリ直下に `.dev.vars` を作ります（`.gitignore` 済み。コミットしないこと）。
 
@@ -127,21 +127,22 @@ Google のログインまで手元で試すときは、手順 3 で `http://loca
    GOOGLE_CLIENT_SECRET=（クライアント シークレット）
    ```
 
-2. 手元用の D1 にテーブルを作り、ビルドしてから起動します。
+2. 起動します。
 
    ```bash
-   npm run db:migrate:local
-   npm run build
-   npm run dev:api     # http://localhost:8787
+   npm run dev     # http://localhost:5173
    ```
 
-`npm run dev`（Vite だけ、http://localhost:5173）では API がないので、ログインボタンは出ず、これまでどおり localStorage だけで動きます。画面だけを直すときはこちらが速いです。
+`npm run dev` は、手元用の D1 へのテーブル作成（済んでいれば何もしない）、サーバー（`wrangler dev`、http://localhost:8787）、画面（Vite、http://localhost:5173）をまとめて行います。`/api` へのリクエストは Vite がサーバーに回すので、http://localhost:5173 を開けばログインまで試せます。
+
+- 画面だけを動かしたいときは `npm run dev:web`（Vite だけ）。API がないのでログインボタンは出ず、localStorage だけで動きます
+- ビルドした画面をサーバーごと確かめたいときは `npm run build` のあと `npm run dev:api` で http://localhost:8787 を開きます（このときは手順 3 で `http://localhost:8787` も登録しておきます）
 
 ## 困ったとき
 
 | 症状 | 確かめること |
 | --- | --- |
-| ログインボタンが出ない | `npm run dev` で開いていないか。`/api/me` を開いて `{"user":null}` が返るか |
+| ログインボタンが出ない | `npm run dev:web`（Vite だけ）で開いていないか。`/api/me` を開いて `{"user":null}` が返るか |
 | 「Google ログインの設定がまだありません」 | 手順 4 のシークレット登録 |
 | Google の画面で `redirect_uri_mismatch` | 手順 3 のリダイレクト URI が公開 URL と完全に同じか |
 | ログイン後にトップへ戻り「ログインできませんでした」 | 10 分以上かかった、別のタブで始めた、などで確認用の Cookie が切れた。もう一度ログインする |
