@@ -3,7 +3,7 @@
 Google でログインすると、学習の進捗と書きかけのコードがアカウント（Cloudflare D1）に保存され、ほかの端末でも続きから学べるようになります。
 コードはこのリポジトリに入っています。ここに書いてあるのは、**Google Cloud と Cloudflare の画面で、持ち主が 1 回だけ行う設定**です。
 
-> 公開先は Cloudflare Workers です（`https://ts-app-daizen.hirotatsu723.workers.dev`）。以前の GitHub Pages への自動公開は止めています。
+> 公開先は Cloudflare Workers の `https://types-tips.app/` です（Worker 名は `ts-app-daizen`。`https://ts-app-daizen.hirotatsu723.workers.dev` でも開けます）。以前の GitHub Pages への自動公開は止めています。
 
 ## 仕組み（全体像）
 
@@ -45,14 +45,17 @@ Google でログインすると、学習の進捗と書きかけのコードが�
    npm run db:migrate:remote
    ```
 
-## 2. 一度デプロイして URL を決める
+## 2. デプロイして、独自ドメイン（types-tips.app）をつなぐ
 
 ```bash
 npm run deploy
 ```
 
-最後に `https://ts-app-daizen.<アカウント名>.workers.dev` のような URL が表示されます。これが公開先の URL です（以下「公開 URL」）。
-独自ドメインを使う場合は、Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settings → Domains & Routes で追加し、そのドメインを公開 URL として扱います。
+1. Cloudflare でドメイン `types-tips.app` を用意します（Cloudflare で購入するか、ほかで買ったドメインのネームサーバーを Cloudflare に向けます）。
+2. Cloudflare ダッシュボードの Workers & Pages → ts-app-daizen → Settings → **Domains & Routes** → **Add** → **Custom domain** で `types-tips.app` を追加します。
+3. 数分待って `https://types-tips.app/` が開ければ完了です。以下、この URL を「公開 URL」と呼びます。
+
+> `.app` のドメインは HTTPS でしか開けません（ブラウザが強制します）。Cloudflare が証明書を自動で用意するので、追加の作業は要りません。
 
 この時点ではまだ Google の設定がないので、ログインボタンを押すと「Google ログインの設定がまだありません」と出ます。
 
@@ -60,15 +63,15 @@ npm run deploy
 
 1. [Google Cloud Console](https://console.cloud.google.com/) を開き、上部のプロジェクト選択から **新しいプロジェクト** を作ります（例：`ts-app-daizen`）。
 2. 左のメニューから **Google Auth Platform**（または「API とサービス」→「OAuth 同意画面」）を開き、**開始** を押します。
-   - アプリ名：`TypeScriptから始めるアプリ開発大全`
+   - アプリ名：`TypeS`
    - ユーザーサポートメール：自分のメールアドレス
    - 対象：**外部**
    - 連絡先メール：自分のメールアドレス
 3. **ブランディング** で、次の欄も埋めて保存します（本番環境にするのに必要です）。
-   - アプリのホームページ：`https://（公開 URL のドメイン）/`
-   - アプリのプライバシー ポリシーのリンク：`https://（公開 URL のドメイン）/privacy`
-   - アプリの利用規約のリンク：`https://（公開 URL のドメイン）/terms`
-   - 承認済みドメイン：公開 URL のドメインのうち、登録できる一番上の部分（`ts-app-daizen.<アカウント名>.workers.dev` なら `<アカウント名>.workers.dev`。独自ドメインなら `example.com` の部分）
+   - アプリのホームページ：`https://types-tips.app/`
+   - アプリのプライバシー ポリシーのリンク：`https://types-tips.app/privacy`
+   - アプリの利用規約のリンク：`https://types-tips.app/terms`
+   - 承認済みドメイン：`types-tips.app`（`workers.dev` は「ドメインが見つかりません」となり登録できません）
    - 「アプリを公開」が押せないときは、ボタンにマウスを乗せると足りない項目が出ます
 4. **データアクセス**（スコープ）では、`openid`・`.../auth/userinfo.email`・`.../auth/userinfo.profile` の 3 つだけを使います（追加しなくても既定で使えます）。これらは審査の要らない基本的なスコープです。
 5. **対象** の画面で、公開ステータスを **本番環境** にします（「テスト」のままだと、テストユーザーに追加した人しかログインできません）。
@@ -76,14 +79,15 @@ npm run deploy
    - アプリケーションの種類：**ウェブ アプリケーション**
    - 名前：`ts-app-daizen`
    - 承認済みの JavaScript 生成元：
-     - `https://（公開 URL のドメイン）`
+     - `https://types-tips.app`
      - `http://localhost:5173`（手元で試す場合）
    - 承認済みのリダイレクト URI：
-     - `https://（公開 URL のドメイン）/api/auth/google/callback`
+     - `https://types-tips.app/api/auth/google/callback`
      - `http://localhost:5173/api/auth/google/callback`（手元で試す場合）
 7. 作成すると **クライアント ID** と **クライアント シークレット** が表示されます。シークレットはこの画面でしか全文を見られないので、次の手順ですぐに登録します。
 
 > リダイレクト URI は 1 文字でも違うと `redirect_uri_mismatch` になります。末尾の `/` の有無や `http` / `https` に注意してください。
+> `ts-app-daizen.hirotatsu723.workers.dev` は登録しないので、ログインは `https://types-tips.app/` で開いたときだけ使えます。
 
 ## 4. クライアント ID とシークレットを Cloudflare に登録する
 

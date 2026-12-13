@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-const SITE = 'TypeScriptから始めるアプリ開発大全';
+const SITE = 'TypeS';
 const OPERATOR = 'Tatsu723';
 const CONTACT_URL = 'https://github.com/Tatsu723/ts-app-daizen/issues';
 const ENACTED = '2026年12月12日';

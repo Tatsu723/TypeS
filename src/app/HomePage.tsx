@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import { chapterStatus, useProgress } from '../progress/store';
 import { Icon, useTsProgress } from './Layout';
+import { TypeSWordmark } from './Brand';
 
 export function HomePage() {
   const p = useProgress();
@@ -22,10 +23,10 @@ export function HomePage() {
     <div className="home">
       <section className="hero">
         <p className="hero-eyebrow">ブラウザだけで、型を書きながら学ぶ</p>
-        <h1>
-          TypeScriptから始める
-          <br />
-          アプリ開発大全
+        <h1 className="hero-title">
+          <TypeSWordmark />
+          <span className="hero-reading">チップス</span>
+          <span className="hero-subtitle">TypeScriptから始めるアプリ開発のTips</span>
         </h1>
         <p className="lead">Webアプリ、データベース、ネイティブアプリまで。最初の環境構築は不要です。</p>
         <HubNav resumePath={chapterPath(resume)} percent={percent} />
