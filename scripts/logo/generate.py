@@ -1,5 +1,5 @@
 """
-TypeS のロゴ（案 W1：ジェネリクス × 蜘蛛の巣）の画像を書き出す。
+TSugite のロゴ（案 W1：ジェネリクス × 蜘蛛の巣）の画像を書き出す。
 
     python3 scripts/logo/generate.py
 

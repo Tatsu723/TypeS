@@ -14,9 +14,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Plugin } from 'vite';
 
-export const SITE_URL = 'https://types-tips.app';
-const SITE_NAME = 'TypeS';
-const SITE_TITLE_SUFFIX = 'TypeS（チップス）';
+export const SITE_URL = 'https://tsugite.app';
+const SITE_NAME = 'TSugite';
+const SITE_TITLE_SUFFIX = 'TSugite（つぎて）';
 
 type Page = { path: string; title: string; description: string; crumbs?: { name: string; path: string }[] };
 
@@ -63,8 +63,8 @@ export function collectPages(source: string): Page[] {
       const id = `${prefix}${num.padStart(2, '0')}`;
       const description =
         edition === 'ts'
-          ? `${goal}TypeScript を、ブラウザだけで書きながら学べる無料の教材「TypeS」の「${title}」の章です。`
-          : `${title}（${goal}）を学びます。TypeScript から始めるアプリ開発の無料教材「TypeS」の周辺知識編です。`;
+          ? `${goal}TypeScript を、ブラウザだけで書きながら学べる無料の教材「TSugite」の「${title}」の章です。`
+          : `${title}（${goal}）を学びます。TypeScript から始めるアプリ開発の無料教材「TSugite」の周辺知識編です。`;
       pages.push({
         path: `/learn/${edition}/${id}`,
         title: `${title}｜${label}`,
@@ -78,8 +78,8 @@ export function collectPages(source: string): Page[] {
     }
   }
   pages.push(
-    { path: '/terms', title: '利用規約', description: 'TypeS（チップス）の利用規約です。' },
-    { path: '/privacy', title: 'プライバシーポリシー', description: 'TypeS（チップス）で取り扱う情報と、その利用目的についての説明です。' },
+    { path: '/terms', title: '利用規約', description: 'TSugite（つぎて）の利用規約です。' },
+    { path: '/privacy', title: 'プライバシーポリシー', description: 'TSugite（つぎて）で取り扱う情報と、その利用目的についての説明です。' },
   );
   return pages;
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import { chapterStatus, useProgress } from '../progress/store';
 import { Icon, useTsProgress } from './Layout';
-import { TypeSWordmark } from './Brand';
+import { TSugiteWordmark } from './Brand';
 import { LogoMark } from './Logo';
 
 export function HomePage() {
@@ -26,8 +26,8 @@ export function HomePage() {
         <p className="hero-eyebrow">ブラウザだけで、型を書きながら学ぶ</p>
         <h1 className="hero-title">
           <LogoMark variant="full" className="hero-logo" size={120} />
-          <TypeSWordmark />
-          <span className="hero-reading">チップス</span>
+          <TSugiteWordmark />
+          <span className="hero-reading">つぎて</span>
           <span className="hero-subtitle">TypeScriptから始めるアプリ開発のTips</span>
         </h1>
         <p className="lead">Webアプリ、データベース、ネイティブアプリまで。最初の環境構築は不要です。</p>

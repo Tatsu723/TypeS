@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { usePageMeta } from './usePageMeta';
 import { Link } from 'react-router';
 
-const SITE = 'TypeS';
+const SITE = 'TSugite';
 const OPERATOR = 'Tatsu723';
 const CONTACT_URL = 'https://github.com/Tatsu723/ts-app-daizen/issues';
 const ENACTED = '2026年12月12日';
