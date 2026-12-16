@@ -1,4 +1,4 @@
-"""処理系・Git の仕組み・MCP のやり取りなど、原理の説明に使う図（2026-12 追加分）。
+"""コンパイラ・リンカ・Git の仕組み・MCP のやり取りなど、原理の説明に使う図（2026-12 追加分）。
 ch14-memory-layout だけは TypeScript編の図なので、src/content/ts/figures に書き出す。"""
 import base
 from base import *
@@ -134,7 +134,7 @@ def _():
     return f'<div class="title">CPU は「取り出し → 解読 → 実行」をくり返している</div><div class="row" style="align-items:flex-start;gap:20px">{cpu}{mid}{mem}</div>'
 
 
-# ---------- x35 処理系 ----------
+# ---------- x35 コンパイラ・アセンブラ・リンカ ----------
 @fig('x35-compile-interpret', 1140)
 def _():
     def node(t, d='', cls='card', w=160):
@@ -156,33 +156,57 @@ def _():
     return f'<div class="title">コンパイラとインタプリタ</div>{l1}{l2}{l3}'
 
 
-@fig('x35-pipeline', 1160)
+@fig('x35-build-steps', 1160)
 def _():
-    toks = ''.join(f'<span class="code" style="display:inline-block;border:1.5px solid #c9ced4;border-radius:6px;padding:1px 8px;margin:3px;background:#fff">{t}</span>'
-                   for t in ['1', '+', '2', '*', 'x'])
-    tree = '''<svg width="160" height="113" viewBox="0 0 170 120" style="display:block;margin:4px auto 0">
-      <g stroke="#6b7280" stroke-width="2"><line x1="60" y1="22" x2="30" y2="62"/><line x1="60" y1="22" x2="110" y2="62"/>
-      <line x1="110" y1="62" x2="80" y2="102"/><line x1="110" y1="62" x2="140" y2="102"/></g>
-      <g font-family="Noto Sans Mono CJK JP" font-size="18" font-weight="700" text-anchor="middle">
-      <circle cx="60" cy="18" r="15" fill="#eafaf0" stroke="#26c96e" stroke-width="2"/><text x="60" y="24">+</text>
-      <circle cx="30" cy="66" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="30" y="72" fill="#067a52">1</text>
-      <circle cx="110" cy="62" r="15" fill="#eafaf0" stroke="#26c96e" stroke-width="2"/><text x="110" y="68">*</text>
-      <circle cx="80" cy="104" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="80" y="110" fill="#067a52">2</text>
-      <circle cx="140" cy="104" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="140" y="110" fill="#2f6fc6">x</text></g></svg>'''
-    card = lambda t, inner, cls='card white', w=195: f'<div class="{cls}" style="width:{w}px;padding:12px 12px;flex-shrink:0;height:236px"><div class="b center">{t}</div>{inner}</div>'
-    c1 = card('ソースコード', '<div class="code center" style="font-size:24px;margin-top:50px">1 + 2 * x</div><div class="small muted center" style="margin-top:24px">ただの文字の並び</div>')
-    c2 = card('トークンの列', f'<div class="center" style="margin-top:40px">{toks}</div><div class="small muted center" style="margin-top:18px">意味のある最小単位</div>')
-    c3 = card('構文木（AST）', f'{tree}<div class="small center" style="color:{GREEN_TEXT};font-weight:700;margin-top:4px">③ 意味解析<br>名前と型を確かめる</div>', 'card green')
-    c4 = (f'<div class="col" style="gap:10px;width:220px;flex-shrink:0">'
-          f'<div class="card blue" style="padding:10px 12px"><div class="b">④ 評価</div><div class="small muted">インタプリタ：木を下からたどって計算する</div></div>'
-          f'<div class="card" style="padding:10px 12px;background:#fff8e6;border-color:#e8c37a"><div class="b">④ コード生成</div><div class="small muted">コンパイラ：機械語・バイトコード・JavaScript などを出力する</div></div></div>')
-    a = lambda lab: arrow('right', 76, label=lab, thick=8, head=18)
-    top = f'<div class="row" style="gap:8px">{c1}{a("① 字句<br>解析")}{c2}{a("② 構文<br>解析")}{c3}{a("")}{c4}</div>'
-    err = lambda t, d, c, w=200: f'<div style="position:absolute;left:{c - w / 2}px;width:{w}px" class="center"><span class="pill red">{t}</span><div class="small muted" style="margin-top:4px">{d}</div></div>'
-    errs = (f'<div style="position:relative;height:96px;margin-top:16px">'
-            f'{err("字句エラー", "使えない文字", 241, 160)}{err("構文エラー", "文法に合わない<br>（かっこの閉じ忘れなど）", 528, 220)}'
-            f'{err("型エラー", "型の矛盾<br>（TypeScript）", 671, 160)}{err("実行時エラー", "実行して初めて<br>わかる問題", 971, 200)}</div>')
-    return f'<div class="title">処理系の中の段階と、見つかるエラー</div>{top}{errs}'
+    def chip(name, desc, cls='card white', w=140):
+        return (f'<div class="{cls} center" style="width:{w}px;padding:8px 6px;flex-shrink:0">'
+                f'<div class="code b">{name}</div><div class="small muted">{desc}</div></div>')
+    a = lambda lab, w=112, col=GREEN: f'<div style="width:{w}px;flex-shrink:0;display:flex;justify-content:center">{arrow("right", w - 14, color=col, label=lab, thick=8, head=18)}</div>'
+    row1 = (f'<div class="row" style="gap:6px">{chip("main.c", "C のソース")}{a("① 前処理")}'
+            f'{chip("main.i", "#include を<br>展開したもの")}{a("② コンパイラ")}'
+            f'{chip("main.s", "アセンブリ言語", "card blue")}{a("③ アセンブラ")}'
+            f'{chip("main.o", "機械語＋<br>シンボル表", "card", 150)}</div>')
+    spacer = 112 * 3 + 140 * 2 + 6 * 4
+    row2 = (f'<div class="row" style="gap:6px;margin-top:10px">{chip("math.c", "C のソース")}'
+            f'{a("①〜③ をまとめて", spacer)}{chip("math.o", "機械語＋<br>シンボル表", "card", 150)}</div>')
+    inputs = (f'<div class="col" style="gap:6px;width:250px;flex-shrink:0">'
+              f'<div class="card small center" style="padding:6px"><span class="code b">main.o</span> ＋ <span class="code b">math.o</span></div>'
+              f'<div class="card small center" style="padding:6px;background:#fff8e6;border-color:#e8c37a">C の標準ライブラリ <span class="code">libc</span><br>（<span class="code">printf</span> の本体）</div></div>')
+    row3 = (f'<div class="row" style="gap:6px;margin-top:26px">{inputs}{a("④ リンカ", 130)}'
+            f'{chip("app", "実行ファイル<br>（Linux は ELF 形式）", "card green", 190)}{a("実行すると", 130, BLUE)}'
+            f'<div class="card blue" style="padding:10px 12px;width:300px;flex-shrink:0"><div class="b">OS がメモリに読み込む</div>'
+            f'<div class="small muted">動的リンクのライブラリもつないでから、<span class="code">main</span> の先頭から CPU が実行する</div></div></div>')
+    return f'<div class="title">ソースコードが実行ファイルになるまで（C 言語・gcc の場合）</div>{row1}{row2}{row3}'
+
+
+@fig('x35-linker', 1160)
+def _():
+    def sym(rows):
+        return ''.join(f'<tr><td class="code b" style="padding:3px 10px;{"color:" + RED if k == "U" else "color:" + GREEN_TEXT}">{k}</td>'
+                       f'<td class="code" style="padding:3px 10px">{n}</td><td class="small muted" style="padding:3px 10px">{d}</td></tr>' for k, n, d in rows)
+    def obj(name, code, rows):
+        return (f'<div class="card" style="padding:10px 14px"><div class="code b">{name}</div>'
+                f'<div class="code small" style="margin:6px 0;background:#fff;border:1.5px solid #dee1e4;border-radius:6px;padding:4px 8px">{code}</div>'
+                f'<div class="small b" style="margin-top:4px">シンボル表</div><table style="border-collapse:collapse">{sym(rows)}</table></div>')
+    blank = f'<span style="background:#fdecec;color:{RED};font-weight:700;padding:0 4px;border-radius:4px">00 00 00 00</span>'
+    left = (f'<div class="col" style="gap:10px;width:380px;flex-shrink:0">'
+            + obj('main.o', f'… e8 {blank} …　<span class="muted">← call add（行き先が空欄）</span>',
+                  [('T', 'main', 'ここで定義'), ('U', 'add', '使っているが見つからない'), ('U', 'printf', '使っているが見つからない')])
+            + obj('math.o', '55 48 89 e5 … 01 d0 5d c3', [('T', 'add', 'ここで定義')]) + '</div>')
+    mid = (f'<div class="col" style="align-items:center;gap:6px;width:190px;flex-shrink:0;margin-top:120px">'
+           f'{arrow("right", 170, label="④ リンカ", thick=9, head=20)}'
+           f'<div class="small center">① 並べて番地を決める<br>② 空欄に番地を書き込む</div></div>')
+    filled = f'<span style="background:#eafaf0;color:{GREEN_TEXT};font-weight:700;padding:0 4px;border-radius:4px">add の番地</span>'
+    rowm = lambda ad, name, code, hl=False: (f'<tr><td class="code muted" style="padding:6px 10px">{ad}</td><td class="code b" style="padding:6px 10px">{name}</td>'
+                                             f'<td class="code small" style="padding:6px 10px">{code}</td></tr>')
+    app = (f'<div class="card green" style="padding:10px 14px;width:440px;flex-shrink:0"><div class="code b">app（実行ファイル）</div>'
+           f'<table style="border-collapse:collapse;margin-top:6px">{rowm("0x1149", "main", "… e8 " + filled + " …")}'
+           f'{rowm("0x1182", "add", "55 48 89 e5 … 01 d0 5d c3")}</table>'
+           f'<div class="card dash small" style="margin-top:10px;padding:8px 12px"><span class="code b">printf</span> は libc にある。'
+           f'実行ファイルには「libc の printf を使う」とだけ書き、<b>実行するときに</b> OS がつなぐ（動的リンク）</div></div>')
+    note = ('<div class="small muted" style="margin-top:14px">add が見つからなければ「undefined reference to `add\'」、'
+            '同じ名前が2か所で定義されていれば「multiple definition」のリンクエラーになる。</div>')
+    return f'<div class="title">リンカの仕事：部品を並べて、空欄を埋める</div><div class="row" style="align-items:flex-start;gap:12px">{left}{mid}{app}</div>{note}'
 
 
 # ---------- x36 JavaScript エンジンとランタイム ----------
