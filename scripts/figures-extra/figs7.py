@@ -70,10 +70,10 @@ def _():
 def _():
     def src(t, d, cls='card white'):
         return f'<div class="{cls}" style="padding:8px 12px;width:250px"><div class="b small">{t}</div><div class="small muted">{d}</div></div>'
-    ins = (f'<div class="col" style="gap:8px">{src("ファイル", "先頭から順に読む")}{src("キーボード（ターミナル）", "打った文字が順に届く")}'
-           f'{src("ほかのプロセス（パイプ）", "前のコマンドの出力が届く")}{src("ネットワーク（TCP の接続）", "サーバーから届いた分から読む")}{src("入出力デバイス", "マイク・マウス・センサーなど")}</div>')
-    outs = (f'<div class="col" style="gap:8px">{src("ファイル", "最後に書き足していく")}{src("画面（ターミナル）", "書いた分から表示される")}'
-            f'{src("ほかのプロセス（パイプ）", "次のコマンドが読む")}{src("ネットワーク（TCP の接続）", "相手に送られる")}{src("入出力デバイス", "スピーカー・プリンターなど")}</div>')
+    ins = (f'<div class="col" style="gap:8px">{src("ファイル", "先頭から順に読む")}{src("入出力デバイス", "キーボード・マウス・<br>マイク・センサーなど")}'
+           f'{src("ほかのプロセス（パイプ）", "前のコマンドの出力が届く")}{src("ネットワーク（TCP の接続）", "サーバーから届いた分から読む")}</div>')
+    outs = (f'<div class="col" style="gap:8px">{src("ファイル", "最後に書き足していく")}{src("入出力デバイス", "画面・スピーカー・<br>プリンターなど")}'
+            f'{src("ほかのプロセス（パイプ）", "次のコマンドが読む")}{src("ネットワーク（TCP の接続）", "相手に送られる")}</div>')
     bytes_ = ''.join(f'<span class="code small" style="display:inline-block;border:1.5px solid {GREEN};background:#eafaf0;border-radius:4px;padding:1px 4px;margin:0 1px">{b}</span>' for b in ['48', '65', '6c', '6c'])
     prog = (f'<div class="card green center" style="width:260px;padding:14px"><div class="b">プログラム</div>'
             f'<div class="small" style="margin-top:6px">「<b>読む</b>」「<b>書く</b>」だけを使う。<br>相手が何かは知らなくてよい</div>'
