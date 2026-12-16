@@ -19,10 +19,12 @@ function loadHidden(): boolean {
   }
 }
 
-export function Layout({ sidebar = true }: { sidebar?: boolean }) {
+/** compactFooter：LP のように画面1つに収めるページでは、フッターを1行にする（省略時はサイドバーのないページで1行） */
+export function Layout({ sidebar = true, compactFooter = !sidebar }: { sidebar?: boolean; compactFooter?: boolean }) {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(loadHidden);
   const location = useLocation();
+  const signedIn = useAuth().status === 'signed-in';
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
     try {
@@ -40,7 +42,7 @@ export function Layout({ sidebar = true }: { sidebar?: boolean }) {
             <Icon name="menu" />
           </button>
         )}
-        <Link to="/" className="brand" aria-label="TSugite（つぎて） トップへ">
+        <Link to={signedIn ? '/dashboard' : '/'} className="brand" aria-label="TSugite（つぎて） トップへ">
           <Logo variant="header" className="brand-logo" />
         </Link>
         <EditionSwitcher className="header-nav" />
@@ -75,7 +77,7 @@ export function Layout({ sidebar = true }: { sidebar?: boolean }) {
         </main>
       </div>
       {/* フッターは本文の列ではなく画面幅いっぱいに置き、サイドバーの下まで広げる */}
-      <Footer compact={!sidebar} />
+      <Footer compact={compactFooter} />
     </div>
   );
 }

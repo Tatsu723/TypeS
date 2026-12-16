@@ -26,7 +26,29 @@ let auth: AuthState = { status: 'loading' };
 const listeners = new Set<() => void>();
 function setAuth(next: AuthState) {
   auth = next;
+  rememberSignedIn(next.status === 'signed-in');
   listeners.forEach((l) => l());
+}
+
+/**
+ * 前回ログインしていたかの目印。/api/me の返事を待つ間に LP を一瞬見せてしまわないよう、
+ * ログインしていそうなら LP の代わりに「読み込み中」を出すために使う（本当にログインしているかは /api/me で決める）
+ */
+const SIGNED_IN_HINT_KEY = 'ts-daizen:signed-in';
+function rememberSignedIn(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem(SIGNED_IN_HINT_KEY, '1');
+    else if (auth.status !== 'loading') localStorage.removeItem(SIGNED_IN_HINT_KEY);
+  } catch {
+    // 保存できなくても、LP が一瞬見えるだけ
+  }
+}
+export function probablySignedIn(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 function setSync(sync: SyncStatus) {
   if (auth.status === 'signed-in' && auth.sync !== sync) setAuth({ ...auth, sync });

@@ -1,11 +1,14 @@
 import { Fragment, type CSSProperties } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import { chapterStatus, useProgress } from '../progress/store';
 import { Icon, useTsProgress } from './Layout';
 import { Logo } from './Logo';
+import { probablySignedIn, useAuth } from '../progress/sync';
 
 export function HomePage() {
+  const auth = useAuth();
+  const { pathname } = useLocation();
   const p = useProgress();
   const { done, percent } = useTsProgress();
   const ts = allChapters.filter((c) => c.edition === 'ts');
@@ -17,6 +20,13 @@ export function HomePage() {
       : (ts.find((c) => chapterStatus(p, c) !== 'done') ?? ts[ts.length - 1]);
   const started = done > 0 || Object.keys(p.visited).length > 0;
   const firstExtra = allChapters.find((c) => c.edition === 'extra' && c.load);
+
+  // LP はログインしていない人だけに見せる。ログインしていればダッシュボードへ
+  // （"*" で表示される「見つからないページ」はそのまま）
+  if (pathname === '/') {
+    if (auth.status === 'signed-in') return <Navigate to="/dashboard" replace />;
+    if (auth.status === 'loading' && probablySignedIn()) return <div className="loading">読み込み中…</div>;
+  }
 
   // LP は画面1つに収める：見出し・説明・ボタンと円形ナビだけを置く（章の一覧はサイドバーと円形ナビから）
   return (

@@ -80,6 +80,9 @@ export function AccountButton() {
             </div>
           </div>
           <p className={`account-sync ${sync}`}>{SYNC_TEXT[sync]}</p>
+          <Link to="/dashboard" role="menuitem" className="account-dashboard" onClick={() => setOpen(false)}>
+            ダッシュボード（学習の進み具合）
+          </Link>
           <button
             type="button"
             role="menuitem"
