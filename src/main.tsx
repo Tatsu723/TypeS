@@ -8,15 +8,28 @@ import './styles/global.css';
 
 // 章ページは Monaco Editor を含んで重いので、必要になってから読み込む
 const ChapterPage = lazy(() => import('./app/ChapterPage'));
+// ログイン後のダッシュボード（ログインした人だけが開く）
+const DashboardPage = lazy(() => import('./app/DashboardPage'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
-        {/* ホームはサイドバーなし（中央のハブから各編へ移動する） */}
+        {/* ホーム（LP）はサイドバーなし（中央のハブから各編へ移動する） */}
         <Route element={<Layout sidebar={false} />}>
           <Route index element={<HomePage />} />
           <Route path="*" element={<HomePage />} />
+        </Route>
+        {/* ダッシュボードは縦に長いので、フッターは LP のような1行ではなく通常のものにする */}
+        <Route element={<Layout sidebar={false} compactFooter={false} />}>
+          <Route
+            path="dashboard"
+            element={
+              <Suspense fallback={<div className="loading">読み込み中…</div>}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
         </Route>
         <Route element={<Layout />}>
           <Route path="terms" element={<TermsPage />} />
