@@ -1,13 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import mdx from '@mdx-js/rollup';
+import remarkGfm from 'remark-gfm';
 import { searchIndexPlugin } from './scripts/search-index';
 import { seoPlugin } from './scripts/seo';
 
 export default defineConfig({
   plugins: [
-    // MDX → JSX 変換は React プラグインより先に行う
-    { enforce: 'pre', ...mdx({ providerImportSource: '@mdx-js/react' }) },
+    // MDX → JSX 変換は React プラグインより先に行う。remark-gfm で | の表（GitHub 形式の Markdown）を表として表示する
+    { enforce: 'pre', ...mdx({ providerImportSource: '@mdx-js/react', remarkPlugins: [remarkGfm] }) },
     react({ include: /\.(mdx|js|jsx|ts|tsx)$/ }),
     // サイト内検索の索引（virtual:search-index）
     searchIndexPlugin(),
