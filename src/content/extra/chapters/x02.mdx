@@ -1,5 +1,6 @@
 import figGitStages from '../figures/x02-git-stages.png';
 import figBranchMerge from '../figures/x02-branch-merge.png';
+import figGitObjects from '../figures/x02-git-objects.png';
 
 ## バージョン管理とは
 
@@ -111,6 +112,158 @@ const TAX_RATE = 0.08;
 `<<<<<<<` から `>>>>>>>` までを、正しい内容に書き直して（記号の行も消して）、もう一度 `add` と `commit` をすれば解決です。
 コンフリクトは失敗ではなく、「人間が決めてほしい」という Git からの相談です。
 
+## 仕組み：Git は何を記録しているのか
+
+ここまでのコマンドは、覚えるだけでも使えます。けれども、Git が中で何をしているかを知っておくと、「なぜブランチを作るのが一瞬なのか」「なぜコンフリクトが起きるのか」「push を断られたのはなぜか」が自分で説明できるようになります。
+
+### .git フォルダがリポジトリの本体
+
+`git init` すると、フォルダの中に **.git** という隠しフォルダができます。履歴はすべてこの中にあります。
+`.git` を消すとただのフォルダに戻り、`.git` ごとコピーすれば履歴ごと移せます。
+
+```bash
+$ ls .git
+HEAD  config  index  objects/  refs/  ...
+```
+
+### 3種類のオブジェクト
+
+Git は、履歴を次の3種類の**オブジェクト**の組み合わせで記録しています。どれも `.git/objects/` の中にファイルとして保存されます。
+
+- **blob**（ブロブ）：1つのファイルの**中身**。ファイル名は持たない
+- **tree**（ツリー）：1つのフォルダ。「`main.ts` という名前はこの blob」「`src` という名前はこの tree」という対応表
+- **commit**（コミット）：ある時点のプロジェクト全体を表す一番上の tree と、**1つ前のコミット（親）**、作者、日時、メッセージ
+
+<Figure src={figGitObjects} alt="Git の3種類のオブジェクト。コミット c3 は親の c2 を、c2 は親の c1 を指す。各コミットはその時点のフォルダ全体を表す tree を指し、tree は main.ts や README.md の blob を指す。c3 で変更されなかった README.md は、c2 と同じ blob を共有している。ブランチ main はコミット c3 を指す名札で、HEAD は今いるブランチ main を指す" width={1160} height={660} />
+
+### ハッシュ：中身から決まる ID
+
+コミットの `a1b2c3d` のような ID は、**オブジェクトの中身から計算した値**（**ハッシュ値**）です。正確には 40 桁の16進数で、ふだんは先頭の数桁だけ表示されます。
+ハッシュには次の性質があります。
+
+- 同じ中身からは、必ず同じ ID ができる
+- 1文字でも中身が違えば、まったく違う ID になる
+- ID から中身を逆算することは、事実上できない
+
+ここから、Git の大事な性質がいくつも出てきます。
+
+- **変わっていないファイルは保存し直さない**：中身が同じなら blob の ID も同じなので、前のコミットと同じ blob をそのまま指せばよい。コミットのたびにプロジェクト全体の「スナップショット」を記録しても、容量はほとんど増えません
+- **過去を書き換えるとすぐわかる**：コミットの中身には親の ID も含まれます。古いコミットを1文字でも変えると、そのコミットの ID が変わり、それを親に持つ次のコミットの ID も変わり……と、それ以降のすべての ID が変わってしまいます
+- **どこでも同じ ID**：あなたのパソコンと GitHub で同じコミットなら、ID も必ず同じです。「どのコミットを持っていて、どれが足りないか」を ID だけで比べられます
+
+<Note title="コミットは「差分」ではなく「スナップショット」">
+コミットは「前回からの変更点」ではなく、その時点のプロジェクト全体（を表す tree）を記録しています。
+`git diff` や GitHub の変更表示は、2つのスナップショットをその場で比べて計算したものです。
+</Note>
+
+### ブランチは「コミットを指す名札」にすぎない
+
+ブランチの正体は、**コミットの ID を1つ書いただけの小さなファイル**です。
+
+```bash
+$ cat .git/refs/heads/main
+a1b2c3d4e5f6...（40 桁の ID）
+$ cat .git/HEAD
+ref: refs/heads/main
+```
+
+- **ブランチ**：あるコミットを指す名札。`git switch -c add-login` は、今のコミットを指す名札を1枚増やすだけなので、一瞬で終わります
+- **HEAD**：「今どのブランチにいるか」を指す、特別な名札
+- **コミットすると**：新しいコミット（親は今のコミット）が作られ、HEAD が指しているブランチの名札が、その新しいコミットに付け替えられます
+
+履歴の「枝分かれ」は、2枚の名札が別々のコミットを指していて、その2つのコミットがたどっていくと同じ親に行き着く、という状態のことです。
+
+### ステージの正体
+
+ステージ（`.git/index` というファイル）は、**次のコミットの tree の下書き**です。
+`git add main.ts` は、その時点の `main.ts` の中身を blob として保存し、下書きの「`main.ts` = この blob」を書き換えます。
+`git commit` は、この下書きから tree を作り、commit オブジェクトを作って、名札を進めます。
+`git add` したあとにファイルをさらに編集すると、その編集は下書きに入っていないので、もう一度 `git add` が必要になります。
+
+### マージの仕組み
+
+`git merge add-login` で Git がしていることは、次のとおりです。
+
+1. 2つのブランチの先端をたどって、**共通の祖先**（枝分かれした地点のコミット）を探す
+2. 「共通の祖先 → main」の変更と、「共通の祖先 → add-login」の変更を、ファイルの場所ごとに比べる
+3. 片方だけが変えた場所は、その変更を採用する。両方が**同じ場所を違う内容に**変えていたら、どちらが正しいか決められないので**コンフリクト**にする
+4. 結果を、**親を2つ持つコミット**（マージコミット）として記録する
+
+main が枝分かれしてから1つもコミットされていなければ、合わせる必要はありません。main の名札を add-login の先端まで進めるだけで済みます。これを **fast-forward** といいます。
+
+### 手元で中身をのぞいてみる
+
+`git cat-file -p` を使うと、オブジェクトの中身を表示できます。
+
+```bash
+$ git cat-file -p HEAD          # 今のコミット
+tree 4b825dc6...
+parent 9f8e7d6c...
+author Sato Taro <sato@example.com> 1765850000 +0900
+committer Sato Taro <sato@example.com> 1765850000 +0900
+
+合計金額を計算する関数を追加
+
+$ git cat-file -p 4b825dc6      # そのコミットの tree
+100644 blob 3b18e512...    main.ts
+040000 tree 8a2f1c0d...    src
+```
+
+### TypeScript で Git の仕組みを真似してみる
+
+Git の中心の考え方は、「中身から ID を作って保存する」「コミットは親の ID を持つ」「ブランチは ID を指す名札」の3つです。これを TypeScript で小さく再現してみましょう（本物の Git は SHA-1 などの強力なハッシュを使いますが、ここでは簡単な計算で代用します）。
+
+```ts
+// 中身の文字列から、8桁の16進数の ID を作る（簡易的なハッシュ）
+function hash(content: string): string {
+  let h = 2166136261;
+  for (const ch of content) {
+    h = Math.imul(h ^ ch.codePointAt(0)!, 16777619) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+const objects = new Map<string, string>();   // .git/objects の代わり
+const branches = new Map<string, string>();  // .git/refs/heads の代わり
+
+function save(content: string): string {
+  const id = hash(content);
+  objects.set(id, content); // 同じ中身なら同じ ID なので、上書きしても変わらない
+  return id;
+}
+
+function commit(branch: string, files: Record<string, string>, message: string): string {
+  const tree = Object.entries(files)
+    .map(([name, content]) => `${name} ${save(content)}`) // ファイルの中身を blob として保存
+    .join("\n");
+  const parent = branches.get(branch) ?? "なし";
+  const id = save(`tree ${save(tree)}\nparent ${parent}\n\n${message}`);
+  branches.set(branch, id); // 名札を新しいコミットに付け替える
+  return id;
+}
+
+commit("main", { "main.ts": "console.log(1);", "README.md": "# アプリ" }, "最初のコミット");
+commit("main", { "main.ts": "console.log(2);", "README.md": "# アプリ" }, "main.ts を変更");
+
+// 履歴をたどる：名札 → コミット → 親 → ...
+let id: string | undefined = branches.get("main");
+while (id && id !== "なし") {
+  const content = objects.get(id)!;
+  console.log(id, "|", content.split("\n\n")[1]);
+  id = content.match(/parent (\S+)/)?.[1];
+}
+console.log("保存されたオブジェクトの数:", objects.size); // README.md の blob は1つだけ
+```
+
+2回のコミットでファイルは合計4つ記録しましたが、README.md は中身が同じなので blob は1つだけです。オブジェクトの数を数えて確かめてみましょう（blob 3つ、tree 2つ、commit 2つで7つになります）。
+
+<Quiz
+  q="git switch -c new-feature で新しいブランチを作るとき、Git が実際にしていることはどれでしょう？"
+  choices={["今のコミットの ID を書いた名札（小さなファイル）を1つ作る", "プロジェクトのファイルをすべてコピーする", "新しいリポジトリを作る"]}
+  answer={0}
+  explain="ブランチはコミットを指す名札にすぎません。ファイルのコピーは作らないので、一瞬で終わります。"
+/>
+
 ## GitHub とプルリクエスト
 
 GitHub にリポジトリを作ったら、手元のリポジトリとつなぎます。GitHub 側のリポジトリを**リモート**といいます。
@@ -121,6 +274,29 @@ $ git push -u origin main     # 手元のコミットを GitHub に送る
 $ git pull                    # GitHub の新しいコミットを手元に取り込む
 $ git clone https://github.com/sato/my-app.git   # 既存のリポジトリを丸ごとコピーする
 ```
+
+### リモートとのやり取りの仕組み
+
+Git は**分散型**のバージョン管理です。GitHub が特別なわけではなく、手元のリポジトリも GitHub 上のリポジトリも、どちらも完全な履歴を持つ対等なコピーです。
+やり取りは、先ほどの「オブジェクト」と「名札」で説明できます。
+
+- **clone**：相手のオブジェクトをすべてコピーし、名札も写す
+- **fetch**：相手にあって自分にないオブジェクトだけを受け取り、`origin/main` という名札（「最後に見たときの GitHub の main」）を更新する。自分の `main` は動かさない
+- **pull**：fetch したあと、`origin/main` を自分の `main` にマージする
+- **push**：自分にあって相手にないオブジェクトを送り、相手の名札を自分のコミットまで進めてもらう
+
+ID は中身から決まるので、「どのオブジェクトが足りないか」は ID を比べるだけでわかり、必要な分だけを送れます。
+
+<Warning title="push を断られたら">
+`! [rejected] main -> main (fetch first)` と表示されたら、GitHub の main に、あなたの手元にないコミットが増えています。
+このまま名札を進めると、その人のコミットが履歴からたどれなくなってしまうので、Git は fast-forward で進められない push を断ります。
+`git pull` で相手のコミットを取り込んで（必要ならコンフリクトを解決して）から、もう一度 push しましょう。
+</Warning>
+
+### GitHub は「置き場所 + 共同作業の機能」
+
+GitHub は、Git のリポジトリを置いておくサーバーに、**Issue**、**プルリクエスト**、**GitHub Actions**（「チーム開発」の章）など、共同作業のための機能を足したサービスです。
+プルリクエストは Git の機能ではなく、GitHub の機能です。中身は「このブランチの名札が指すコミットを、main に取り込んでください」というお願いに、会話やレビューの場を付けたものです。
 
 チームで開発するときは、`main` に直接 push せず、**プルリクエスト**（PR）を使います。
 

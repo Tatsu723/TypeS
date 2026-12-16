@@ -1,0 +1,262 @@
+"""処理系・Git の仕組み・MCP のやり取りなど、原理の説明に使う図（2026-12 追加分）。
+ch14-memory-layout だけは TypeScript編の図なので、src/content/ts/figures に書き出す。"""
+import base
+from base import *
+
+ORANGE = '#c27400'
+TS_OUT = base.OUT.parents[1] / 'ts/figures'
+
+
+def box(inner, cls='card', style=''):
+    return f'<div class="{cls}" style="{style}">{inner}</div>'
+
+
+# ---------- ch14 値と参照（TypeScript編） ----------
+@fig('ch14-memory-layout', 1100)
+def _():
+    rows = [('1000', 'a', '<span class="n">10</span>', '数そのもの（8 バイト）'),
+            ('1008', 'original', f'<span style="color:{BLUE}" class="b">5000</span>', '本体の番地'),
+            ('1016', 'copy', f'<span style="color:{BLUE}" class="b">5000</span>', '本体の番地（original と同じ）')]
+    trs = ''.join(f'<tr><td class="code muted">{ad}</td><td class="code b">{n}</td><td class="code center" style="font-size:22px">{v}</td>'
+                  f'<td class="small muted">{note}</td></tr>' for ad, n, v, note in rows)
+    left = f'''<div><div class="sub">変数の枠（決まった大きさ）</div>
+      <table class="t"><tr><th>番地</th><th>変数</th><th>中身</th><th>中身の意味</th></tr>{trs}</table></div>'''
+    heap = f'''<div><div class="sub">ヒープ（オブジェクトの本体を置く場所）</div>
+      <div class="card green" style="padding:12px 16px;width:270px"><div class="code small" style="color:{BLUE};font-weight:700;margin-bottom:8px">5000 番地</div>
+      <table class="t" style="font-size:17px"><tr><th>プロパティ</th><th>値</th></tr>
+      <tr><td class="code">name</td><td class="code s">"佐藤"</td></tr><tr><td class="code">age</td><td class="code n">99</td></tr></table>
+      <div class="small muted" style="margin-top:8px">大きさが決まらない<br>（あとから増えることもある）</div></div></div>'''
+    mid = f'<div style="margin-top:70px">{arrow("right", 120, color=BLUE, label="番地をたどる")}</div>'
+    note = ('<div class="small" style="margin-top:18px">'
+            '<span class="b">copy = original</span> で写されるのは、枠の中身＝<span class="b" style="color:' + BLUE + '">番地（8 バイト）</span>だけ。'
+            '本体は 1 つなので、<span class="code">copy.age = 99</span> は original から見ても変わる。</div>')
+    return f'<div class="row" style="align-items:flex-start;gap:18px">{left}{mid}{heap}</div>{note}'
+
+
+# ---------- x02 Git の中身 ----------
+@fig('x02-git-objects', 1160)
+def _():
+    W, H = 1096, 540
+    cw = 250
+    cx = [40, 420, 800]  # コミットの左端
+
+    def commit(x, name, msg, parent):
+        return (f'<div class="card green" style="position:absolute;left:{x}px;top:86px;width:{cw}px;padding:10px 14px">'
+                f'<div class="row" style="gap:8px"><span class="pill green">commit</span><span class="code b">{name}</span></div>'
+                f'<div class="small" style="margin-top:4px">{msg}</div><div class="small muted code">親：{parent}</div></div>')
+
+    def tree(x, name, files):
+        return (f'<div class="card blue" style="position:absolute;left:{x + 35}px;top:250px;width:{cw - 70}px;padding:8px 12px">'
+                f'<div class="row" style="gap:8px"><span class="pill blue">tree</span><span class="code b small">{name}</span></div>'
+                f'<div class="small code muted" style="margin-top:2px">{files}</div></div>')
+
+    def blob(x, name, content):
+        return (f'<div class="card" style="position:absolute;left:{x}px;top:400px;width:210px;padding:8px 12px;background:#fff8e6;border-color:#e8c37a">'
+                f'<div class="row" style="gap:8px"><span class="pill" style="background:{ORANGE}">blob</span><span class="code b small">{name}</span></div>'
+                f'<div class="small code muted" style="margin-top:2px">{content}</div></div>')
+
+    bx = {'A': 150, 'R': 540, 'B': 860}
+    parts = [
+        commit(cx[0], '1a2b…', '最初のコミット', 'なし'),
+        commit(cx[1], '5c6d…', 'README を追加', '1a2b…'),
+        commit(cx[2], '9e0f…', 'main.ts を変更', '5c6d…'),
+        tree(cx[0], 't1', 'main.ts'),
+        tree(cx[1], 't2', 'main.ts, README.md'),
+        tree(cx[2], 't3', 'main.ts, README.md'),
+        blob(bx['A'], 'main.ts（版1）', 'console.log(1);'),
+        blob(bx['R'], 'README.md', '# アプリ'),
+        blob(bx['B'], 'main.ts（版2）', 'console.log(2);'),
+        f'<div style="position:absolute;left:{cx[2] + 60}px;top:0" class="row"><span class="pill line">HEAD</span>'
+        f'{line_arrow("right", 44, BLUE)}<span class="pill">main</span></div>',
+        f'<div class="small" style="position:absolute;left:{cx[1] - 120}px;top:94px;width:100px;text-align:center;color:{GREEN_TEXT}">親を指す</div>',
+        f'<div class="small" style="position:absolute;left:{cx[2] - 120}px;top:94px;width:100px;text-align:center;color:{GREEN_TEXT}">親を指す</div>',
+    ]
+    g = '#6b7280'
+
+    import math
+
+    def ln(x1, y1, x2, y2, color=g, w=2.5):
+        # 終点に矢じりを付けた線（「指している」向きがわかるように）
+        ang = math.atan2(y2 - y1, x2 - x1)
+        L, hw = 14, 7
+        bx_, by_ = x2 - L * math.cos(ang), y2 - L * math.sin(ang)
+        p1 = (bx_ + hw * math.sin(ang), by_ - hw * math.cos(ang))
+        p2 = (bx_ - hw * math.sin(ang), by_ + hw * math.cos(ang))
+        return (f'<line x1="{x1}" y1="{y1}" x2="{bx_}" y2="{by_}" stroke="{color}" stroke-width="{w}"/>'
+                f'<polygon points="{x2},{y2} {p1[0]},{p1[1]} {p2[0]},{p2[1]}" fill="{color}"/>')
+
+    svg = []
+    # 親へのつながり（右のコミットから左のコミットへ）
+    for i in (1, 2):
+        svg.append(ln(cx[i], 128, cx[i - 1] + cw, 128, GREEN, 3.5))
+    # main → c3
+    svg.append(ln(1043, 34, 1043, 84, DARK, 3))
+    # commit → tree
+    for x in cx:
+        svg.append(ln(x + cw / 2, 168, x + cw / 2, 248, BLUE, 3))
+    # tree → blob
+    tb = [(0, 'A'), (1, 'A'), (1, 'R'), (2, 'R'), (2, 'B')]
+    for i, b in tb:
+        svg.append(ln(cx[i] + cw / 2, 318, bx[b] + 105, 398, ORANGE, 2.5))
+    note = (f'<div class="small" style="position:absolute;left:0;top:494px;width:{W}px">'
+            '矢印は「ID で指している」ことを表す。中身が変わらなかった <span class="code">main.ts（版1）</span> と <span class="code">README.md</span> は、保存し直さずに同じ blob を指す。'
+            'ブランチ（main）はコミットを指す名札、HEAD は今いるブランチを指す名札。</div>')
+    return (f'<div class="title">Git の中身：コミット・tree・blob と、名札（ブランチ）</div>'
+            f'<div style="position:relative;width:{W}px;height:{H}px">'
+            f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}">{"".join(svg)}</svg>{"".join(parts)}{note}</div>')
+
+
+# ---------- x21 CPU の命令実行サイクル ----------
+@fig('x21-cpu-cycle', 1100)
+def _():
+    regs = f'''<div class="col" style="gap:6px">
+      <div class="row" style="gap:10px"><span class="pill green" style="width:190px;text-align:center">プログラムカウンタ</span><span class="code b" style="font-size:20px">0104</span></div>
+      <div class="row" style="gap:10px"><span class="pill" style="width:190px;text-align:center">レジスタ r1</span><span class="code n">980</span></div>
+      <div class="row" style="gap:10px"><span class="pill" style="width:190px;text-align:center">レジスタ r2</span><span class="code muted">―</span></div></div>'''
+    step = lambda n, t, d: f'<div class="row" style="gap:10px;align-items:flex-start"><span class="num">{n}</span><div><div class="b">{t}</div><div class="small muted">{d}</div></div></div>'
+    cycle = f'''<div class="col" style="gap:10px;margin-top:14px">
+      {step(1, '取り出し（フェッチ）', 'プログラムカウンタが指す番地の命令を読む')}
+      {step(2, '解読（デコード）', 'どんな命令か、どのレジスタや番地を使うかを読み取る')}
+      {step(3, '実行', '計算・メモリの読み書き。プログラムカウンタを次へ進める<br>（ジャンプ命令なら、別の番地に書きかえる）')}
+      <div class="small" style="color:{GREEN_TEXT};font-weight:700">③ のあと ① に戻る。1 秒間に数十億回くり返す</div></div>'''
+    cpu = f'<div class="card green" style="width:470px"><div class="sub">CPU</div>{regs}{cycle}</div>'
+    mem_rows = [('0100', 'LOAD r1, [1000]', ''), ('0104', 'LOAD r2, [1008]', 'cur'), ('0108', 'ADD r1, r2', ''),
+                ('010C', 'STORE [1016], r1', ''), ('…', '', ''), ('1000', '980（price）', 'd'), ('1008', '98（tax）', 'd'),
+                ('1016', '（total）', 'd')]
+    trs = ''
+    for ad, c, k in mem_rows:
+        st = f'background:#eafaf0;outline:3px solid {GREEN};outline-offset:-3px' if k == 'cur' else ('background:#ebf2f9' if k == 'd' else '')
+        trs += f'<tr><td class="code muted">{ad}</td><td class="code" style="{st};min-width:220px">{c}</td></tr>'
+    mem = f'''<div><div class="sub">メモリ</div><table class="t"><tr><th>番地</th><th>中身</th></tr>{trs}</table>
+      <div class="small muted" style="margin-top:6px">命令（緑）もデータ（青）も、<br>同じメモリに数値として並んでいる</div></div>'''
+    mid = f'''<div class="col" style="align-items:center;gap:30px;margin-top:90px">
+      {line_arrow("left", 150, GREEN, "① 命令を読む")}{line_arrow("both" if False else "right", 150, BLUE, "③ 値を読み書き")}</div>'''
+    return f'<div class="title">CPU は「取り出し → 解読 → 実行」をくり返している</div><div class="row" style="align-items:flex-start;gap:20px">{cpu}{mid}{mem}</div>'
+
+
+# ---------- x35 処理系 ----------
+@fig('x35-compile-interpret', 1140)
+def _():
+    def node(t, d='', cls='card', w=160):
+        return f'<div class="{cls} center" style="width:{w}px;padding:10px 12px;flex-shrink:0"><div class="b">{t}</div><div class="small muted">{d}</div></div>'
+    src = node('ソースコード', '人間が書いた文字', 'card white')
+    cpu = node('CPU', '機械語を実行', 'card green', 130)
+    a = lambda lab='', col=GREEN: f'<div style="width:96px;flex-shrink:0;display:flex;justify-content:center">{arrow("right", 76, color=col, label=lab, thick=8, head=18)}</div>'
+
+    def lane(title, desc, items):
+        return (f'<div class="row" style="gap:14px;margin-bottom:22px"><div style="width:170px;flex-shrink:0"><div class="b">{title}</div>'
+                f'<div class="small muted">{desc}</div></div>{"".join(items)}</div>')
+    l1 = lane('コンパイラ方式', 'C・Rust・Go など', [src, a('実行の前に<br>全部変換'), node('機械語のファイル', 'OS・CPU ごとに作っておく', 'card blue', 340), a('実行'), cpu])
+    l2 = lane('インタプリタ方式', 'シェルスクリプトなど', [src, a(), node('インタプリタ', '1 文ずつ読みながら、その場で実行', 'card', 340), a(), cpu])
+    jit = (f'<div class="card" style="width:340px;padding:10px 12px;flex-shrink:0"><div class="row" style="gap:8px;justify-content:center">'
+           f'<div class="center"><div class="b">バイトコード</div><div class="small muted">まずこれで実行</div></div>'
+           f'{arrow("right", 44, color=ORANGE, thick=7, head=16)}'
+           f'<div class="center"><div class="b">機械語</div><div class="small muted">よく使う部分だけ</div></div></div></div>')
+    l3 = lane('JIT コンパイル', '今の JavaScript エンジン（V8 など）', [src, a(), jit, a(), cpu])
+    return f'<div class="title">コンパイラとインタプリタ</div>{l1}{l2}{l3}'
+
+
+@fig('x35-pipeline', 1160)
+def _():
+    toks = ''.join(f'<span class="code" style="display:inline-block;border:1.5px solid #c9ced4;border-radius:6px;padding:1px 8px;margin:3px;background:#fff">{t}</span>'
+                   for t in ['1', '+', '2', '*', 'x'])
+    tree = '''<svg width="160" height="113" viewBox="0 0 170 120" style="display:block;margin:4px auto 0">
+      <g stroke="#6b7280" stroke-width="2"><line x1="60" y1="22" x2="30" y2="62"/><line x1="60" y1="22" x2="110" y2="62"/>
+      <line x1="110" y1="62" x2="80" y2="102"/><line x1="110" y1="62" x2="140" y2="102"/></g>
+      <g font-family="Noto Sans Mono CJK JP" font-size="18" font-weight="700" text-anchor="middle">
+      <circle cx="60" cy="18" r="15" fill="#eafaf0" stroke="#26c96e" stroke-width="2"/><text x="60" y="24">+</text>
+      <circle cx="30" cy="66" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="30" y="72" fill="#067a52">1</text>
+      <circle cx="110" cy="62" r="15" fill="#eafaf0" stroke="#26c96e" stroke-width="2"/><text x="110" y="68">*</text>
+      <circle cx="80" cy="104" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="80" y="110" fill="#067a52">2</text>
+      <circle cx="140" cy="104" r="15" fill="#fff" stroke="#c9ced4" stroke-width="2"/><text x="140" y="110" fill="#2f6fc6">x</text></g></svg>'''
+    card = lambda t, inner, cls='card white', w=195: f'<div class="{cls}" style="width:{w}px;padding:12px 12px;flex-shrink:0;height:236px"><div class="b center">{t}</div>{inner}</div>'
+    c1 = card('ソースコード', '<div class="code center" style="font-size:24px;margin-top:50px">1 + 2 * x</div><div class="small muted center" style="margin-top:24px">ただの文字の並び</div>')
+    c2 = card('トークンの列', f'<div class="center" style="margin-top:40px">{toks}</div><div class="small muted center" style="margin-top:18px">意味のある最小単位</div>')
+    c3 = card('構文木（AST）', f'{tree}<div class="small center" style="color:{GREEN_TEXT};font-weight:700;margin-top:4px">③ 意味解析<br>名前と型を確かめる</div>', 'card green')
+    c4 = (f'<div class="col" style="gap:10px;width:220px;flex-shrink:0">'
+          f'<div class="card blue" style="padding:10px 12px"><div class="b">④ 評価</div><div class="small muted">インタプリタ：木を下からたどって計算する</div></div>'
+          f'<div class="card" style="padding:10px 12px;background:#fff8e6;border-color:#e8c37a"><div class="b">④ コード生成</div><div class="small muted">コンパイラ：機械語・バイトコード・JavaScript などを出力する</div></div></div>')
+    a = lambda lab: arrow('right', 76, label=lab, thick=8, head=18)
+    top = f'<div class="row" style="gap:8px">{c1}{a("① 字句<br>解析")}{c2}{a("② 構文<br>解析")}{c3}{a("")}{c4}</div>'
+    err = lambda t, d, c, w=200: f'<div style="position:absolute;left:{c - w / 2}px;width:{w}px" class="center"><span class="pill red">{t}</span><div class="small muted" style="margin-top:4px">{d}</div></div>'
+    errs = (f'<div style="position:relative;height:96px;margin-top:16px">'
+            f'{err("字句エラー", "使えない文字", 241, 160)}{err("構文エラー", "文法に合わない<br>（かっこの閉じ忘れなど）", 528, 220)}'
+            f'{err("型エラー", "型の矛盾<br>（TypeScript）", 671, 160)}{err("実行時エラー", "実行して初めて<br>わかる問題", 971, 200)}</div>')
+    return f'<div class="title">処理系の中の段階と、見つかるエラー</div>{top}{errs}'
+
+
+# ---------- x36 JavaScript エンジンとランタイム ----------
+@fig('x36-v8-pipeline', 1160)
+def _():
+    card = lambda t, d, cls='card white', w=180: f'<div class="{cls} center" style="width:{w}px;padding:12px 8px;flex-shrink:0;height:140px"><div class="b">{t}</div><div class="small muted">{d}</div></div>'
+    a = lambda lab, col=GREEN: f'<div style="width:96px;flex-shrink:0;display:flex;justify-content:center">{arrow("right", 80, color=col, label=lab, thick=8, head=18)}</div>'
+    row1 = (f'<div class="row" style="gap:6px">{card("JavaScript", "ソースコード")}{a("パーサー")}'
+            f'{card("構文木（AST）", "木の形にする")}{a("Ignition")}'
+            f'{card("バイトコード", "インタプリタで<br>すぐに実行しはじめる", "card blue", 200)}'
+            f'{a("ホットな<br>関数だけ", ORANGE)}{card("最適化された<br>機械語", "TurboFan などが<br>その場でコンパイル", "card green", 200)}</div>')
+    back = (f'<div style="position:relative;height:84px">'
+            f'<div style="position:absolute;left:660px;top:10px">{line_arrow("left", 260, RED)}</div>'
+            f'<div class="small ng center" style="position:absolute;left:640px;top:34px;width:300px">前提が崩れたら、機械語を捨てて<br>バイトコードの実行に戻る（脱最適化）</div></div>')
+    note = ('<div class="small muted" style="margin-top:10px">実行しながら「何回呼ばれたか」「どんな型の値が来たか」を記録し、'
+            'よく実行される関数だけを、その情報（「いつも数値が来る」など）を前提に速い機械語へ変換する。</div>')
+    return f'<div class="title">V8 がコードを実行するまで</div>{row1}{back}{note}'
+
+
+@fig('x36-event-loop', 1160)
+def _():
+    frames = ''.join(f'<div class="code center" style="border:1.5px solid #c9ced4;background:#fff;border-radius:6px;padding:4px 0;margin-top:6px">{f}</div>'
+                     for f in ['onClick()', 'render()', '（全体）'])
+    engine = (f'<div class="card green" style="width:210px"><div class="sub">エンジン</div>'
+              f'<div class="small b">コールスタック</div><div class="small muted">1 つだけ。上から実行</div>{frames}'
+              f'<div class="small muted" style="margin-top:12px">本体を置く<br>ヒープもある</div></div>')
+    step = lambda n, t: f'<div class="row" style="gap:8px;align-items:flex-start"><span class="num" style="width:26px;height:26px;font-size:14px">{n}</span><div class="small">{t}</div></div>'
+    loop = (f'<div class="card" style="width:320px"><div class="sub">イベントループ</div><div class="col" style="gap:8px">'
+            f'{step(1, "タスクを <b>1 つ</b>取り出し、コールスタックが空になるまで実行")}'
+            f'{step(2, "マイクロタスクを <b>すべて</b> 実行")}'
+            f'{step(3, "（ブラウザなら）画面を描き直す")}'
+            f'<div class="small" style="color:{GREEN_TEXT};font-weight:700">1 に戻る</div></div></div>')
+    chip = lambda t, col: f'<span class="code small" style="display:inline-block;border:1.5px solid {col};border-radius:6px;padding:2px 8px;margin:4px 4px 0 0;background:#fff">{t}</span>'
+    micro = (f'<div class="card" style="background:#fff4ec;border-color:#e0a27a;padding:10px 14px"><div class="b">マイクロタスクの行列 <span class="small ng" style="color:{ORANGE}">優先</span></div>'
+             f'<div>{chip("then の関数", ORANGE)}{chip("await の続き", ORANGE)}</div></div>')
+    task = (f'<div class="card blue" style="padding:10px 14px"><div class="b">タスクの行列</div>'
+            f'<div>{chip("タイマーの関数", BLUE)}{chip("クリックの関数", BLUE)}{chip("fetch 完了後の処理", BLUE)}</div></div>')
+    runtime = (f'<div class="card white" style="padding:10px 14px"><div class="b">ランタイム（ブラウザ・Node.js）</div>'
+               f'<div class="small muted">タイマー・通信・クリックなど、<br>「待つ」仕事を JavaScript の外で引き受ける</div></div>')
+    queues = (f'<div class="col" style="gap:8px;width:360px">{micro}{task}'
+              f'<div class="row" style="gap:8px;margin-left:20px">{line_arrow("up", 40, BLUE)}<span class="small" style="color:{BLUE}">終わったら並ぶ</span></div>{runtime}</div>')
+    l1 = f'<div class="col" style="align-items:center;gap:4px;margin-top:120px;width:80px;white-space:nowrap">{line_arrow("left", 70, GREEN)}<span class="small" style="color:{GREEN_TEXT}">渡して<br>実行</span></div>'
+    l2 = f'<div class="col" style="align-items:center;gap:4px;margin-top:120px;width:80px;white-space:nowrap">{line_arrow("left", 70, GREEN)}<span class="small" style="color:{GREEN_TEXT}">取り出す</span></div>'
+    return f'<div class="title">イベントループ：1 つのコールスタックに、仕事を順番に渡す</div><div class="row" style="align-items:flex-start;gap:10px">{engine}{l1}{loop}{l2}{queues}</div>'
+
+
+# ---------- x31 MCP のやり取り ----------
+@fig('x31-mcp-sequence', 1160)
+def _():
+    lanes = [('ユーザー', 'person', DARK), ('AI ツール（クライアント）', 'pc', BLUE), ('LLM（モデル）', 'robot', ORANGE), ('MCP サーバー', 'server', GREEN_TEXT)]
+    steps = [
+        ('msg', 1, 3, '① tools/list', '道具の一覧をください', BLUE),
+        ('msg', 3, 1, '道具の一覧（名前・説明・引数の形）', '', GREEN_TEXT),
+        ('msg', 0, 1, '「今月いくら使った？」', '', DARK),
+        ('msg', 1, 2, '② 依頼 ＋ 道具の一覧', '', BLUE),
+        ('msg', 2, 1, '③ ツール呼び出し', 'monthly_total を month: "2026-12" で呼びたい', ORANGE),
+        ('msg', 1, 0, '④ 実行してよいですか？', 'ユーザーが「許可」', BLUE),
+        ('msg', 1, 3, '⑤ tools/call', 'name と arguments を送る', BLUE),
+        ('msg', 3, 1, '⑥ 結果', '「2026-12 の支出は 48200 円です」', GREEN_TEXT),
+        ('msg', 1, 2, '⑦ 結果を会話に足して渡す', '', BLUE),
+        ('msg', 2, 1, '答えの文章', '', ORANGE),
+        ('msg', 1, 0, '「今月は 48,200 円です」', '', BLUE),
+    ]
+    return (f'<div class="title">MCP のやり取り：モデルは「提案」し、クライアントが呼び、サーバーが実行する</div>'
+            f'{seq(lanes, steps, 1090, lane_w=230, row_h=88)}')
+
+
+if __name__ == '__main__':
+    names = sys.argv[1:] or None
+    # ch14 だけ TypeScript編の図のフォルダに書き出す
+    ts_names = [n for n in (names or FIGS) if n.startswith('ch')]
+    other = [n for n in (names or FIGS) if not n.startswith('ch')]
+    if other:
+        render(other)
+    if ts_names:
+        base.OUT = TS_OUT
+        render(ts_names)

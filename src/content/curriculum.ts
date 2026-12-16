@@ -25,11 +25,15 @@ function tsPart(title: string, rows: Row[]): Part {
   };
 }
 
-function extraPart(title: string, rows: [number, string, string][]): Part {
+/**
+ * 周辺知識編の部。章の ID（URL と進捗のキー）は、ふつうは番号から x01 のように作る。
+ * 章を追加・削除して番号がずれた章は、4つめの要素で元の ID を指定し、URL と既読の記録を保つ。
+ */
+function extraPart(title: string, rows: [number, string, string, string?][]): Part {
   return {
     title,
-    chapters: rows.map(([number, chTitle, goal]) => {
-      const id = `x${String(number).padStart(2, '0')}`;
+    chapters: rows.map(([number, chTitle, goal, fixedId]) => {
+      const id = fixedId ?? `x${String(number).padStart(2, '0')}`;
       return {
         id,
         edition: 'extra',
@@ -105,37 +109,39 @@ export const editions: Edition[] = [
         [9, 'フロントエンド', 'React + Vite、コンポーネント、フック、CSS Modules'],
         [10, 'バックエンド', 'Hono、ルーティング、Zod によるバリデーション'],
         [11, 'フロントとバックをつなぐ', 'Hono RPC で型を共有、Cloudflare Workers へのデプロイ'],
+        [12, '演習：簡単なWebアプリを作る', 'React + Hono で「ひとことメモ」アプリを作り、Cloudflare Workers に公開する', 'x33'],
       ]),
       extraPart('データベース', [
-        [12, 'データベースの基礎', 'SQLite、テーブル設計、正規化、SQL'],
-        [13, 'TypeScriptから使う', 'Drizzle ORM + Cloudflare D1、マイグレーション'],
-        [14, '認証', 'セッション、Cookie、OAuth、パスワードの安全な扱い'],
+        [13, 'データベースの基礎', 'SQLite、テーブル設計、正規化、SQL', 'x12'],
+        [14, 'TypeScriptから使う', 'Drizzle ORM + Cloudflare D1、マイグレーション', 'x13'],
+        [15, '認証', 'セッション、Cookie、OAuth、パスワードの安全な扱い', 'x14'],
       ]),
       extraPart('公開と運用', [
-        [15, 'デプロイ', 'Cloudflare Workers、本番用D1、シークレット管理'],
-        [16, 'セキュリティ', 'XSS、CSRF、SQLインジェクション'],
-        [17, 'チーム開発', 'Issue運用、コードレビュー、GitHub Actions'],
+        [16, 'デプロイ', 'Cloudflare Workers、本番用D1、シークレット管理', 'x15'],
+        [17, 'セキュリティ', 'XSS、CSRF、SQLインジェクション', 'x16'],
+        [18, 'チーム開発', 'Issue運用、コードレビュー、GitHub Actions', 'x17'],
       ]),
       extraPart('ネイティブアプリ', [
-        [18, 'Tauri入門', 'React + Vite の画面をネイティブアプリにする（デスクトップ・モバイル）'],
-        [19, 'Rust入門（Tauriに必要な範囲）', '所有権と借用、Result、enum、Tauriコマンド'],
-        [20, 'Tauriでモバイルへ', 'iOS / Android 向けのビルド'],
+        [19, 'Tauri入門', 'React + Vite の画面をネイティブアプリにする（デスクトップ・モバイル）', 'x18'],
+        [20, 'Rust入門（Tauriに必要な範囲）', '所有権と借用、Result、enum、Tauriコマンド', 'x19'],
+        [21, 'Tauriでモバイルへ', 'iOS / Android 向けのビルド', 'x20'],
+        [22, '演習：簡単なネイティブアプリを作る', 'Tauri で「メモ帳」アプリを作り、ファイルの保存とインストーラーの作成まで', 'x34'],
       ]),
       extraPart('コンピュータの基礎知識', [
-        [21, 'コンピュータの仕組み', 'CPU・メモリ・ストレージ、2進数、文字コード'],
-        [22, 'アルゴリズムとデータ構造', '探索とソート、スタック・キュー・ハッシュ表・木'],
-        [23, '計算量', 'O記法、処理が遅くなる原因の見つけ方'],
-        [24, 'ネットワーク', 'IPアドレス、DNS、TCP/IP、HTTPS'],
-        [25, 'OS', 'プロセスとスレッド、ファイルシステム、権限'],
+        [23, 'コンピュータの仕組み', 'CPU・メモリ・ストレージ、機械語と命令の実行、2進数、文字コード', 'x21'],
+        [24, 'プログラムが動くまで（処理系）', 'コンパイラとインタプリタ、字句解析・構文解析・評価、tsc の中身', 'x35'],
+        [25, 'JavaScriptエンジンとランタイム', 'V8、バイトコードとJIT、コールスタックとヒープ、GC、イベントループ', 'x36'],
+        [26, 'OS', 'プロセスとスレッド、ファイルシステム、権限', 'x25'],
+        [27, 'ネットワーク', 'IPアドレス、DNS、TCP/IP、HTTPS', 'x24'],
       ]),
       extraPart('AIの活用', [
-        [26, 'AIでアプリを作る全体像', '生成AIの得意・不得意、無料ツールで作る流れ（Stitch → AI Studio → Antigravity CLI）'],
-        [27, 'Google Stitchで画面を設計する', 'プロンプトから画面デザインを生成、修正の指示、コードやFigmaへの書き出し'],
-        [28, 'Google AI Studioで試作する', 'Gemini との対話、Build モードでのアプリ生成、APIキーの取得'],
-        [29, 'Antigravity CLIで開発する', 'ローカルでのエージェント開発、指示の出し方、変更のレビューとGitでの管理'],
-        [30, '演習：3つのツールでアプリを作る', 'Stitchの設計とAI Studioの試作を手元に持ち込み、Antigravity CLIで完成・公開まで'],
-        [31, 'MCPでAIを拡張する', 'MCPの仕組み、Stitch や GitHub などのMCPサーバーをCLIに接続する'],
-        [32, 'AIと安全に付き合う', '生成コードの確認、APIキーと個人情報の扱い、無料枠と利用規約'],
+        [28, 'AIでアプリを作る全体像', '生成AIの得意・不得意、無料ツールで作る流れ（Stitch → AI Studio → Antigravity CLI）', 'x26'],
+        [29, 'Google Stitchで画面を設計する', 'プロンプトから画面デザインを生成、修正の指示、コードやFigmaへの書き出し', 'x27'],
+        [30, 'Google AI Studioで試作する', 'Gemini との対話、Build モードでのアプリ生成、APIキーの取得', 'x28'],
+        [31, 'Antigravity CLIで開発する', 'ローカルでのエージェント開発、指示の出し方、変更のレビューとGitでの管理', 'x29'],
+        [32, '演習：3つのツールでアプリを作る', 'Stitchの設計とAI Studioの試作を手元に持ち込み、Antigravity CLIで完成・公開まで', 'x30'],
+        [33, 'MCPでAIを拡張する', 'MCPの仕組み（ツール呼び出し、JSON-RPC、tools/list と tools/call）、MCPサーバーをCLIに接続する', 'x31'],
+        [34, 'AIと安全に付き合う', '生成コードの確認、APIキーと個人情報の扱い、無料枠と利用規約', 'x32'],
       ]),
     ],
   },
