@@ -1,5 +1,7 @@
 import figProps from '../figures/x09-props.png';
 import figStateRerender from '../figures/x09-state-rerender.png';
+import figRender from '../figures/x09-render.png';
+import figDataFlow from '../figures/x09-data-flow.png';
 
 ## フロントエンドとは
 
@@ -9,6 +11,41 @@ import figStateRerender from '../figures/x09-state-rerender.png';
 「どの操作のときに、どの要素を書き換えるか」を管理しきれなくなります。
 
 そこで使われるのが **React** です。React では「**データがこうなら、画面はこう**」と書くだけで、DOM の書き換えは React がやってくれます。
+
+## React の考え方：画面はデータから作る
+
+ボタンを押すと数が増えるカウンターを、DOM を直接操作して書くと、次のようになります。
+
+```js
+// DOM を直接書き換える書き方（「ブラウザとDOM」の章）
+let count = 0;
+const button = document.querySelector("#counter");
+button.addEventListener("click", () => {
+  count++;
+  button.textContent = `${count} 回押されました`; // 画面のどこをどう変えるかを、自分で書く
+});
+```
+
+「データ（`count`）を変える」と「画面を変える」を、毎回セットで自分で書く必要があります。画面のあちこちに同じデータを表示していたら、そのすべてを書き換え忘れないようにしなければなりません。
+
+React では、こう書きます。
+
+```tsx
+function Counter() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>{count} 回押されました</button>;
+}
+```
+
+書いているのは「`count` がこの値なら、画面はこう見える」ということだけです。`count` が変わったら、React が `Counter` をもう一度呼び出して新しい画面の形を受け取り、**実際の DOM のどこを変えればよいかを React が計算して**書き換えます。
+
+このように、「どう変えるか（手順）」ではなく「どうあるべきか（結果）」を書くやり方を**宣言的**といいます。React の考え方は、次の式で表されることがあります。
+
+```text
+画面 = コンポーネント(データ)
+```
+
+データが同じなら、いつも同じ画面になる。だから、画面のバグを探すときは「データが正しいか」と「データから画面を作る部分が正しいか」を分けて考えられます。
 
 ## Vite でプロジェクトを作る
 
@@ -34,6 +71,26 @@ my-app/
 └── vite.config.ts    Vite の設定
 ```
 
+### React はどこから始まるのか
+
+`index.html` には、空の `<div id="root"></div>` と、`src/main.tsx` を読み込む `<script>` があるだけです。画面の中身は、すべて `main.tsx` から React が作ります。
+
+```tsx
+// src/main.tsx
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+```
+
+「`id="root"` の要素の中を React に任せる。そこに `App` を表示する」という意味です。ここから先、DOM を直接さわる必要はありません。
+`StrictMode` は、開発中だけ動く「間違いを見つけやすくする」モードです（あとで出てくる `useEffect` が開発中に2回動くのは、このモードのためです）。
+
 ## コンポーネントと JSX
 
 React では、画面を**コンポーネント**という部品に分けて作ります。コンポーネントは、**画面の一部を返す関数**です。
@@ -52,10 +109,63 @@ export function App() {
 ```
 
 関数の中に HTML のような書き方が混ざっています。これを **JSX** といい、JSX を含むファイルの拡張子は `.tsx` です。
+コンポーネントの名前は、HTML の要素（`main` や `h1`）と区別するために、**大文字で始めます**。
 
-- `{ }` の中には TypeScript の式を書ける
-- `class` の代わりに `className` と書く
-- 返す要素は1つにまとめる（複数並べたいときは `<>...</>` で囲む）
+### JSX の正体は関数呼び出し
+
+JSX は、HTML そのものではありません。ビルドのときに、次のような**関数呼び出し**に変換されます（「機械語への変換」の章のトランスパイラの仕事です）。
+
+```tsx
+// 書いたもの
+<h1 className="title">こんにちは、{name}さん</h1>
+
+// 変換されたもの（イメージ）
+jsx("h1", { className: "title", children: ["こんにちは、", name, "さん"] })
+```
+
+結果は「どの要素を、どんな属性と子どもで作るか」を表す、ただの**オブジェクト**です。ここから、JSX のいくつかの決まりが説明できます。
+
+- **`{ }` の中には式だけを書ける**：関数の引数の中に書くのと同じなので、値になるもの（変数、計算、関数呼び出し、三項演算子など）は書けるが、`if` 文や `for` 文は書けない
+- **属性名は JavaScript の名前**：`class` は JavaScript の予約語なので `className`、`<label for>` は `htmlFor`、`onclick` は `onClick` のようにキャメルケースで書く
+- **`style` はオブジェクトで渡す**：`style={{ color: "red", fontSize: 20 }}`（外側の `{ }` が「式を書く」、内側の `{ }` がオブジェクト）
+- **返す要素は1つにまとめる**：関数は値を1つしか返せないので、複数並べたいときは `<>...</>`（**フラグメント**）で囲む
+- **中身のない要素は閉じる**：`<img src="..." />`、`<input />` のように、最後に `/` を付ける
+
+<Note title="JSX は自動で安全に表示する">
+`{memo.text}` のように文字列を表示すると、React はそれを **HTML としてではなく、文字として**画面に入れます（DOM の `textContent` に入れるのと同じ）。
+ユーザーが `<script>alert(1)</script>` と入力しても、文字として表示されるだけで実行されません。XSS（「セキュリティ」の章）を自然に防げるのは、React を使う大きな利点です。
+HTML として入れる `dangerouslySetInnerHTML` という機能もありますが、名前のとおり危険なので、信頼できない文字列には使いません。
+</Note>
+
+### 条件によって表示を変える
+
+`{ }` の中に `if` 文は書けないので、条件分岐は**式**で書きます。
+
+```tsx
+type Props = { user: { name: string } | null; unread: number };
+
+function Header({ user, unread }: Props) {
+  // ① 関数の中なら、ふつうの if 文で早めに return してよい
+  if (user === null) {
+    return <a href="/login">ログイン</a>;
+  }
+
+  return (
+    <header>
+      <span>{user.name}さん</span>
+      {/* ② 三項演算子：どちらかを表示する */}
+      {unread > 0 ? <span>未読 {unread} 件</span> : <span>未読はありません</span>}
+      {/* ③ &&：条件が成り立つときだけ表示する */}
+      {unread > 99 && <span>（多すぎます！）</span>}
+    </header>
+  );
+}
+```
+
+<Warning title="&& の左側に数を置かない">
+`{unread && <span>未読あり</span>}` と書くと、`unread` が `0` のとき、画面に `0` と表示されてしまいます。`&&` は左側が「偽」のとき**左側の値そのもの**を返し、React は数の `0` を表示するからです（`false`・`null`・`undefined` は何も表示しない）。
+`{unread > 0 && ...}` のように、左側は必ず `true` / `false` になる式にしましょう。
+</Warning>
 
 ## props：部品にデータを渡す
 
@@ -92,6 +202,51 @@ export function App() {
 props の名前の打ち間違いや、数値を渡すべきところに文字列を渡す間違いも、すぐに見つかります。
 </TsPoint>
 
+props について、知っておきたい決まりがあります。
+
+- **props は読むだけ**：コンポーネントの中で `title = "..."` のように props を書き換えてはいけません。データを変えたいときは、あとで学ぶ「状態」を使います
+- **省略できる props と初期値**：型で `?` を付けると省略でき、分割代入で初期値を決められます（TypeScript編の「関数」の章のデフォルト引数）
+
+```tsx
+type ButtonProps = {
+  label: string;
+  variant?: "primary" | "secondary"; // 省略できる
+};
+
+function Button({ label, variant = "primary" }: ButtonProps) {
+  return <button className={variant}>{label}</button>;
+}
+```
+
+### children：タグの間に書いた中身を受け取る
+
+`<Card>...</Card>` のように、タグの間に書いた中身は、`children` という名前の props で受け取れます。
+型は、React が表示できるもの全般を表す `ReactNode` です。
+
+```tsx
+import type { ReactNode } from "react";
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function App() {
+  return (
+    <Card title="今日の予定">
+      <p>10:00 ゼミ</p>
+      <p>15:00 サークル</p>
+    </Card>
+  );
+}
+```
+
+枠やレイアウトのような「中身は使う側で決める」部品を作るときに便利です。
+
 ### リストを表示する
 
 配列からまとめて表示するときは、TypeScript編の「配列メソッドとコールバック」の章の `map` を使います。各要素には、区別のための `key` を付けます。
@@ -110,7 +265,46 @@ function TodoList({ todos }: { todos: Todo[] }) {
 }
 ```
 
-## フック：状態を持つ
+`key` は、React が「描き直す前のこの要素と、描き直したあとのこの要素は、**同じもの**だ」と見分けるための名札です。
+ToDo を先頭に1つ足したとき、`key` があれば React は「新しい要素が1つ増えただけ」とわかり、ほかの要素はそのまま使えます。
+
+- `key` には、データの **id** のように、ほかと重ならず、並べ替えても変わらない値を使う
+- 配列の番号（`map((todo, i) => ... key={i})`）は、並べ替えたり途中を消したりすると「何番目か」がずれてしまうので、避ける
+- `key` を付け忘れると、開発者ツールのコンソールに警告が出る
+
+## イベント：ユーザーの操作を受け取る
+
+クリックや入力のような操作は、`onClick`・`onChange`・`onSubmit` などの props に**関数を渡して**受け取ります。
+
+```tsx
+function DeleteButton({ onDelete }: { onDelete: () => void }) {
+  return <button onClick={onDelete}>削除</button>;
+}
+```
+
+<Warning title="関数を渡す。呼び出した結果を渡さない">
+`onClick={onDelete}` は「押されたら `onDelete` を呼んでね」と関数を渡しています。
+`onClick={onDelete()}` と書くと、**描くたびにその場で呼び出して**しまい、押していないのに削除が走ります。
+引数を付けて呼びたいときは、`onClick={() => onDelete(todo.id)}` のように、新しい関数で包みます。
+</Warning>
+
+イベントの関数は、何が起きたかを表す**イベントオブジェクト**を受け取ります。型は、要素の種類ごとに用意されています。
+
+```tsx
+import type { ChangeEvent, FormEvent } from "react";
+
+function handleChange(e: ChangeEvent<HTMLInputElement>) {
+  console.log(e.target.value); // 入力欄の今の文字
+}
+
+function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault(); // フォームを送信したときの、ページの再読み込みを止める
+}
+```
+
+JSX の中に直接 `onChange={(e) => ...}` と書けば、`e` の型は TypeScript が推論してくれるので、型を書く必要はありません。
+
+## 状態：変化するデータを持つ
 
 ボタンを押したら数が増える、のように**変化するデータ**（**状態**、state）は `useState` で持ちます。
 `use` から始まる、React の機能を呼び出す関数を**フック**といいます。
@@ -135,6 +329,47 @@ export function Counter() {
 
 <Figure src={figStateRerender} alt="① count が 0 で「0 回押されました」を表示、② ボタンが押されて setCount(count + 1) で React に頼む、③ React が Counter をもう一度呼び、count が 1 になって「1 回押されました」を表示。押すたびにくり返す。count++ のように直接書き換えると画面は描き直されない" width={1100} height={460} />
 
+### なぜ、ふつうの変数ではいけないのか
+
+コンポーネントは、描き直すたびに**最初から呼び出される関数**です。`let count = 0` と書いても、呼び出されるたびに `0` から始まってしまいます。
+`useState` の値は、関数の外（React の中）に保存されていて、呼び出されるたびに「今の値」が渡されます。だから描き直しても値が残るのです。
+
+同じ `Counter` を画面に2つ置くと、それぞれが**別々の** `count` を持ちます。状態は、画面に置かれたコンポーネント1つ1つが持つものです。
+
+### 状態は「その回の描画の写真」
+
+少しわかりにくいのが、次の例です。
+
+```tsx
+function Counter() {
+  const [count, setCount] = useState(0);
+
+  function addThree() {
+    setCount(count + 1);
+    setCount(count + 1);
+    setCount(count + 1);
+    console.log(count); // まだ 0
+  }
+
+  return <button onClick={addThree}>{count}</button>;
+}
+```
+
+ボタンを押すと、`count` は 3 ではなく **1** になります。
+この描画の中では、`count` はずっと `0` のままです（`const` なので変わりません）。`setCount(count + 1)` は3回とも「`0 + 1` にして」と頼んでいるだけで、React は「次の描画で `1` にする」と覚えるだけです。実際に描き直されるのは、関数が終わったあとです。
+
+前の値をもとに何回も更新したいときは、**関数を渡す書き方**（関数型の更新）を使います。
+
+```tsx
+function addThree() {
+  setCount((c) => c + 1); // 「その時点の値に 1 を足して」と頼む
+  setCount((c) => c + 1);
+  setCount((c) => c + 1); // 3 増える
+}
+```
+
+前の値をもとに計算するときは、いつもこの書き方にしておくと安全です。
+
 ### 配列やオブジェクトの状態
 
 状態が配列やオブジェクトのときは、TypeScript編の「値と参照」の章で学んだように、**元を壊さずに新しい値を作って**渡します。
@@ -149,13 +384,123 @@ function add(title: string) {
 function toggle(id: number) {
   setTodos(todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
 }
+
+function remove(id: number) {
+  setTodos(todos.filter((t) => t.id !== id));
+}
 ```
 
-`todos.push(...)` のように元の配列を書き換えると、React は変化に気づけず、画面が更新されません。
+`todos.push(...)` のように元の配列を書き換えると、画面が更新されません。React は、`setTodos` に渡された値が前と**同じものか**を `===` で比べ（「値と参照」の章）、同じなら「変わっていない」と判断して描き直しを省くからです。新しい配列を作ると番地が変わるので、React は変化に気づけます。
 
-### useEffect：画面の外とやり取りする
+### 計算で求められるものは、状態にしない
 
-「画面が表示されたら API からデータを取ってくる」のような処理は `useEffect` に書きます。
+「未完了の数」のように、ほかの状態から**計算で求められる値**は、状態にしません。描画のたびに計算すれば十分です。
+
+```tsx
+const [todos, setTodos] = useState<Todo[]>([]);
+const remaining = todos.filter((t) => !t.done).length; // 毎回計算する（状態にしない）
+```
+
+`remaining` まで `useState` で持つと、`todos` を変えるたびに `remaining` も忘れずに変える必要があり、ずれの原因になります。「**元になるデータだけを状態にする**」のが基本です。
+
+### フォーム：入力欄の値を状態で持つ
+
+入力欄の文字は、`value` と `onChange` で状態とつなぎます。こうした入力欄を**制御されたコンポーネント**といいます。
+
+```tsx
+function AddTodo({ onAdd }: { onAdd: (title: string) => void }) {
+  const [title, setTitle] = useState("");
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim() === "") return;
+        onAdd(title.trim());
+        setTitle(""); // 送ったら入力欄を空にする
+      }}
+    >
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="やること" />
+      <button disabled={title.trim() === ""}>追加</button>
+      <span>{title.length} / 50</span>
+    </form>
+  );
+}
+```
+
+入力欄の中身が状態 `title` と常に同じなので、文字数を表示したり、空のときにボタンを押せなくしたり、送ったあとに空にしたりが、`title` を使うだけでできます。
+
+### フックの決まり
+
+フック（`use` で始まる関数）には、守るべき決まりが2つあります。
+
+- **コンポーネントの一番上で呼ぶ**：`if` の中や `for` の中、`return` のあとで呼ばない
+- **コンポーネント（か、あとで作る自作のフック）の中でだけ呼ぶ**
+
+React は、フックを「その描画で何番目に呼ばれたか」で見分けて、どの状態を返すかを決めています。条件によって呼ぶ回数が変わると、順番がずれて、別の状態が返ってきてしまうのです。
+
+<Quiz
+  q="setCount(count + 1) を同じ関数の中で2回続けて呼ぶと、count はいくつ増えるでしょう？（最初は 0）"
+  choices={["1", "2", "0"]}
+  answer={0}
+  explain="この描画の中では count は 0 のままなので、2回とも「1 にして」と頼むことになります。前の値をもとに増やしたいときは setCount((c) => c + 1) と書きます。"
+/>
+
+## 状態をどこに置くか
+
+画面が大きくなると、「この状態は、どのコンポーネントが持つべきか」を考える必要が出てきます。
+
+React のデータは、**親から子へ、props で流れます**。子は、受け取った props を表示するだけで、親の状態を直接変えることはできません。
+子の操作で親の状態を変えたいときは、親が「状態を変える関数」を props で子に渡し、子はそれを呼びます。
+
+<Figure src={figDataFlow} alt="データは親から子へ、イベントは子から親へ。親の TodoApp が状態 todos を持ち、子の AddTodo には onAdd 関数を、TodoList には todos を props で渡す。AddTodo で「追加」が押されると onAdd を呼び、TodoApp が setTodos で状態を変える。すると TodoApp が描き直され、新しい todos が TodoList に渡って一覧が更新される" width={1160} height={560} />
+
+```tsx
+export function TodoApp() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+
+  return (
+    <main>
+      <AddTodo onAdd={(title) => setTodos([...todos, { id: Date.now(), title, done: false }])} />
+      <TodoList todos={todos} />
+      <p>残り {todos.filter((t) => !t.done).length} 件</p>
+    </main>
+  );
+}
+```
+
+`AddTodo` と `TodoList` は、どちらも `todos` を使います（片方は増やし、片方は表示する）。こういうときは、両方の**共通の親**に状態を置きます。これを**状態の持ち上げ**といいます。
+
+- **データは下へ**（props）、**出来事は上へ**（関数の呼び出し）
+- 状態は、それを使うコンポーネントたちの**一番近い共通の親**に置く
+- 1つのコンポーネントの中だけで使う状態（入力欄の途中の文字など）は、そのコンポーネントが持つ
+
+<Hint title="遠くの子孫にまで渡したいとき">
+ログイン中のユーザーや、ライト／ダークのテーマのように、アプリのあちこちで使う値を、何段も props で受け渡すのは大変です。
+そういうときは、React の **Context**（`createContext` と `useContext`）を使うと、途中を飛ばして直接受け取れます。ただし、ふつうのデータは props で渡すほうが、どこから来たかがわかりやすくなります。
+</Hint>
+
+## 描き直しの仕組み
+
+状態が変わったときに React がしていることを、もう少し詳しく見ておきましょう。
+
+<Figure src={figRender} alt="React が画面を描き直す流れ。① setTodos で状態が変わる。② React がそのコンポーネントと、その中の子コンポーネントを呼び直す。③ 新しい JSX のオブジェクトの木ができる。④ 前回の木と比べて、違うところだけを見つける（この例では li が1つ増えただけ）。⑤ 実際の DOM には、その違いだけを反映する" width={1160} height={370} />
+
+1. `setTodos` などで状態が変わる
+2. React が、そのコンポーネントを呼び直す。その中で使っている**子のコンポーネントも、呼び直される**
+3. 新しい JSX のオブジェクトの木ができる
+4. 前回の木と比べて、**違うところだけ**を見つける（この比べる処理を**リコンシリエーション**といい、`key` はここで使われる）
+5. 実際の DOM には、その違いだけを反映する
+
+DOM を書き換える操作は、比較的時間がかかります。「ふつうの JavaScript のオブジェクトの木で比べてから、必要な部分だけ DOM を変える」ことで、React は宣言的に書けるのに速い、を実現しています。
+このことから、次の2つが言えます。
+
+- コンポーネントの関数は、何度も呼ばれる前提で書く。呼ばれるたびに API にアクセスしたり、外の変数を書き換えたりしない（そういう処理は、次の `useEffect` かイベントの中に書く）
+- 呼び直されても、画面に変化がなければ DOM は変わらないので、ふつうは描き直しの回数を気にしすぎなくてよい
+
+## useEffect：画面の外とやり取りする
+
+「画面が表示されたら API からデータを取ってくる」「タイマーを動かす」のように、**React の外の世界とやり取りする処理**は `useEffect` に書きます。
 
 ```tsx
 import { useEffect, useState } from "react";
@@ -174,11 +519,183 @@ export function TodoPage() {
 }
 ```
 
+`useEffect(関数, 依存配列)` の関数は、**画面に描き終わったあとに**実行されます。いつ実行するかは、2つめの**依存配列**で決めます。
+
+- `[]`：最初に画面に表示されたときだけ
+- `[userId]`：最初と、`userId` が前回と変わったとき
+- 省略：描き直すたびに毎回
+
+依存配列には、関数の中で使っている props や状態を**すべて**書くのが決まりです（書き忘れると古い値のまま動きます。エディタの ESLint が教えてくれます）。
+
+### 片付け関数
+
+`useEffect` の関数から**関数を返す**と、それが**片付け関数**になります。次に同じ `useEffect` が動く前と、コンポーネントが画面から消えるときに呼ばれます。
+
+```tsx
+function Clock() {
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000); // 1秒ごとに更新
+    return () => clearInterval(id); // 画面から消えるときにタイマーを止める
+  }, []);
+
+  return <p>{now.toLocaleTimeString("ja-JP")}</p>;
+}
+```
+
+片付けを忘れると、`Clock` が画面から消えたあともタイマーが動き続け、消えた部品の状態を変えようとし続けます（メモリの無駄遣いやバグの原因になります）。
+開発中に `StrictMode` が `useEffect` を**わざと2回**動かすのは、「片付け関数がちゃんと書けているか」を確かめるためです。正しく片付けていれば、2回動いても困ることはありません。
+
+### 引数で中身が変わるデータを取ってくる
+
+`userId` が変わるたびに、そのユーザーのデータを取り直す例です。
+
+```tsx
+function Profile({ userId }: { userId: number }) {
+  const [user, setUser] = useState<{ name: string } | null>(null);
+
+  useEffect(() => {
+    let ignore = false; // この回の結果を使ってよいか
+    (async () => {
+      const res = await fetch(`/api/users/${userId}`);
+      const data: { name: string } = await res.json();
+      if (!ignore) setUser(data);
+    })();
+    return () => {
+      ignore = true; // userId が変わったら、前の回の結果は捨てる
+    };
+  }, [userId]);
+
+  return <p>{user ? user.name : "読み込み中…"}</p>;
+}
+```
+
+`useEffect` に渡す関数そのものを `async` にはできないので、中で `async` の関数を作ってすぐ呼びます。
+`ignore` は、通信の**追い越し**への対策です。ユーザー1 → ユーザー2 とすばやく切り替えたとき、ユーザー1 の返事があとから届くと、ユーザー2 の画面にユーザー1 の名前が出てしまいます。片付け関数で `ignore = true` にしておけば、古い返事は無視されます。
+
+<Note title="useEffect が必要ないことも多い">
+「`todos` が変わったら、未完了の数を計算して状態に入れる」のような処理は、`useEffect` ではなく、描画の中でそのまま計算します（「計算で求められるものは、状態にしない」）。
+「ボタンを押したら送信する」のような**ユーザーの操作がきっかけの処理**も、`useEffect` ではなくイベントの関数に書きます。
+`useEffect` は「React の外のもの（通信、タイマー、ブラウザの API など）と、画面の表示を合わせておく」ためのものです。
+</Note>
+
+## useRef：描き直さずに値を覚える・DOM にさわる
+
+`useRef` は、描き直しても消えない「箱」を作ります。`useState` と違い、中身を変えても**描き直しは起きません**。よく使うのは、DOM の要素を直接さわりたいときです。
+
+```tsx
+import { useRef } from "react";
+
+function SearchBox() {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <>
+      <input ref={inputRef} placeholder="検索" />
+      <button onClick={() => inputRef.current?.focus()}>検索欄へ移動</button>
+    </>
+  );
+}
+```
+
+`ref={inputRef}` と書くと、描き終わったあとに `inputRef.current` に本物の `<input>` 要素が入ります。入力欄にカーソルを置く（`focus`）、動画を再生する、のような「React では宣言的に書きにくい操作」に使います。
+
+## 自作のフック：ロジックを部品にする
+
+`use` から始まる名前の関数の中でフックを使うと、**自作のフック**として、状態を使ったロジックを部品にできます。
+たとえば、「状態をブラウザの `localStorage`（「ブラウザとDOM」の章）にも保存しておく」フックです。
+
+```tsx
+import { useEffect, useState } from "react";
+
+function useLocalStorage<T>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => {
+    const saved = localStorage.getItem(key);
+    return saved === null ? initial : (JSON.parse(saved) as T);
+  });
+
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+
+  return [value, setValue] as const;
+}
+
+// 使う側は、useState とほとんど同じ書き方で使える
+function TodoApp() {
+  const [todos, setTodos] = useLocalStorage<Todo[]>("todos", []);
+  // ...
+}
+```
+
+TypeScript編の「ジェネリクス入門」の章の型引数 `<T>` を使うと、どんな型の状態にも使える部品になります。
+`useState(() => ...)` のように関数を渡すと、その関数は**最初の1回だけ**実行されます。`localStorage` を読むような少し重い処理を、描き直しのたびに実行しないための書き方です。
+
+<Think title="自分で考えよう：表示を絞り込む">
+「状態をどこに置くか」の `TodoApp` に、「すべて／未完了／完了」の3つのボタンで、表示する ToDo を絞り込む機能を足しましょう。
+
+- 今どれが選ばれているかを、状態として持つ
+- 絞り込んだあとの一覧は、**状態にしない**（何から計算できるでしょうか）
+- 選ばれているボタンは押せないようにする（`disabled`）
+</Think>
+
+<Answer title="ヒントを見る">
+- 選ばれているものは `"all" | "active" | "done"` の3通りなので、TypeScript編の「型エイリアス」の章のユニオン型とリテラル型で型を作れます
+- 絞り込んだ一覧は、`todos` と「選ばれているもの」から `filter` で計算できます
+- 3つのボタンは、`["all", "active", "done"]` の配列を `map` して作ると短く書けます
+</Answer>
+
+<Answer>
+```tsx
+type Filter = "all" | "active" | "done";
+const labels: Record<Filter, string> = { all: "すべて", active: "未完了", done: "完了" };
+
+export function TodoApp() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [filter, setFilter] = useState<Filter>("all");
+
+  // 状態にせず、毎回計算する
+  const visible = todos.filter((t) => (filter === "all" ? true : filter === "done" ? t.done : !t.done));
+
+  return (
+    <main>
+      <AddTodo onAdd={(title) => setTodos([...todos, { id: Date.now(), title, done: false }])} />
+      <div>
+        {(["all", "active", "done"] as const).map((f) => (
+          <button key={f} onClick={() => setFilter(f)} disabled={filter === f}>
+            {labels[f]}
+          </button>
+        ))}
+      </div>
+      <TodoList todos={visible} />
+    </main>
+  );
+}
+```
+
+`visible` を `useState` で持つと、`todos` や `filter` を変えるたびに `visible` も更新し忘れないようにする必要が出てきます。元になる `todos` と `filter` だけを状態にしておけば、`visible` はいつも正しくなります。
+</Answer>
+
 <Quiz
   q="React で、ボタンを押したときに画面の数字を増やすにはどうするのが正しいでしょう？"
   choices={["useState の値を変える関数（setCount など）で新しい値を渡す", "let で宣言した変数に 1 を足す", "document.querySelector で要素を探して書き換える"]}
   answer={0}
   explain="状態を変える関数を呼ぶと、React がコンポーネントを呼び直して画面を更新します。ふつうの変数を変えても画面は変わりません。"
+/>
+
+<Quiz
+  q="2つの兄弟のコンポーネント（入力欄と一覧）で同じデータを使いたいとき、状態はどこに置くのがよいでしょう？"
+  choices={["2つの共通の親に置き、props で渡す", "それぞれのコンポーネントに同じ状態を1つずつ置く", "グローバル変数に入れる"]}
+  answer={0}
+  explain="共通の親に状態を置き（状態の持ち上げ）、一覧には値を、入力欄には状態を変える関数を props で渡します。同じデータを2か所に持つと、ずれてしまいます。"
+/>
+
+<Quiz
+  q="useEffect の片付け関数（返した関数）が呼ばれるのはいつでしょう？"
+  choices={["次に同じ useEffect が動く前と、コンポーネントが画面から消えるとき", "useEffect の関数が動く直前に毎回、最初の1回も含めて", "ページを再読み込みしたときだけ"]}
+  answer={0}
+  explain="片付け関数は、前回の効果を片付けるためのものです。依存配列の値が変わって次の回が動く前と、コンポーネントが消えるときに呼ばれます。"
 />
 
 ## CSS Modules
