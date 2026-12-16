@@ -195,6 +195,9 @@ type CodeElement = ReactElement<{ className?: string; children?: ReactNode }>;
  * ```ts のコードブロックは、その場で実行・書き換えできるエディタにする。
  * ```js / ```text など、それ以外の言語は普通のコード表示のまま。
  */
+/** コードの右上に出す言語名。```node は「Node.js で実行する TypeScript」（エディタでは実行できない） */
+const LANG_LABELS: Record<string, string> = { js: 'JavaScript', node: 'TypeScript（Node.js で実行）' };
+
 function Pre(props: ComponentProps<'pre'>) {
   const child = props.children;
   if (isValidElement(child)) {
@@ -207,7 +210,7 @@ function Pre(props: ComponentProps<'pre'>) {
     const shell = lang === 'bash' || lang === 'sh' || lang === 'shell' || lang === 'console';
     return (
       <div className="code-block">
-        <pre className={`static-code lang-${lang || 'text'}`} data-lang={lang === 'js' ? 'JavaScript' : lang}>
+        <pre className={`static-code lang-${lang || 'text'}`} data-lang={LANG_LABELS[lang] ?? lang}>
           {text}
         </pre>
         <CopyButton getText={() => (shell ? copyableShell(text) : text)} />
