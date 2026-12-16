@@ -134,7 +134,7 @@ def _():
     return f'<div class="title">CPU は「取り出し → 解読 → 実行」をくり返している</div><div class="row" style="align-items:flex-start;gap:20px">{cpu}{mid}{mem}</div>'
 
 
-# ---------- x35 コンパイラ・アセンブラ・リンカ ----------
+# ---------- x35 機械語への変換（コンパイラ・アセンブラ・リンカ） ----------
 @fig('x35-compile-interpret', 1140)
 def _():
     def node(t, d='', cls='card', w=160):
@@ -207,50 +207,6 @@ def _():
     note = ('<div class="small muted" style="margin-top:14px">add が見つからなければ「undefined reference to `add\'」、'
             '同じ名前が2か所で定義されていれば「multiple definition」のリンクエラーになる。</div>')
     return f'<div class="title">リンカの仕事：部品を並べて、空欄を埋める</div><div class="row" style="align-items:flex-start;gap:12px">{left}{mid}{app}</div>{note}'
-
-
-# ---------- x36 JavaScript エンジンとランタイム ----------
-@fig('x36-v8-pipeline', 1160)
-def _():
-    card = lambda t, d, cls='card white', w=180: f'<div class="{cls} center" style="width:{w}px;padding:12px 8px;flex-shrink:0;height:140px"><div class="b">{t}</div><div class="small muted">{d}</div></div>'
-    a = lambda lab, col=GREEN: f'<div style="width:96px;flex-shrink:0;display:flex;justify-content:center">{arrow("right", 80, color=col, label=lab, thick=8, head=18)}</div>'
-    row1 = (f'<div class="row" style="gap:6px">{card("JavaScript", "ソースコード")}{a("パーサー")}'
-            f'{card("構文木（AST）", "木の形にする")}{a("Ignition")}'
-            f'{card("バイトコード", "インタプリタで<br>すぐに実行しはじめる", "card blue", 200)}'
-            f'{a("ホットな<br>関数だけ", ORANGE)}{card("最適化された<br>機械語", "TurboFan などが<br>その場でコンパイル", "card green", 200)}</div>')
-    back = (f'<div style="position:relative;height:84px">'
-            f'<div style="position:absolute;left:660px;top:10px">{line_arrow("left", 260, RED)}</div>'
-            f'<div class="small ng center" style="position:absolute;left:640px;top:34px;width:300px">前提が崩れたら、機械語を捨てて<br>バイトコードの実行に戻る（脱最適化）</div></div>')
-    note = ('<div class="small muted" style="margin-top:10px">実行しながら「何回呼ばれたか」「どんな型の値が来たか」を記録し、'
-            'よく実行される関数だけを、その情報（「いつも数値が来る」など）を前提に速い機械語へ変換する。</div>')
-    return f'<div class="title">V8 がコードを実行するまで</div>{row1}{back}{note}'
-
-
-@fig('x36-event-loop', 1160)
-def _():
-    frames = ''.join(f'<div class="code center" style="border:1.5px solid #c9ced4;background:#fff;border-radius:6px;padding:4px 0;margin-top:6px">{f}</div>'
-                     for f in ['onClick()', 'render()', '（全体）'])
-    engine = (f'<div class="card green" style="width:210px"><div class="sub">エンジン</div>'
-              f'<div class="small b">コールスタック</div><div class="small muted">1 つだけ。上から実行</div>{frames}'
-              f'<div class="small muted" style="margin-top:12px">本体を置く<br>ヒープもある</div></div>')
-    step = lambda n, t: f'<div class="row" style="gap:8px;align-items:flex-start"><span class="num" style="width:26px;height:26px;font-size:14px">{n}</span><div class="small">{t}</div></div>'
-    loop = (f'<div class="card" style="width:320px"><div class="sub">イベントループ</div><div class="col" style="gap:8px">'
-            f'{step(1, "タスクを <b>1 つ</b>取り出し、コールスタックが空になるまで実行")}'
-            f'{step(2, "マイクロタスクを <b>すべて</b> 実行")}'
-            f'{step(3, "（ブラウザなら）画面を描き直す")}'
-            f'<div class="small" style="color:{GREEN_TEXT};font-weight:700">1 に戻る</div></div></div>')
-    chip = lambda t, col: f'<span class="code small" style="display:inline-block;border:1.5px solid {col};border-radius:6px;padding:2px 8px;margin:4px 4px 0 0;background:#fff">{t}</span>'
-    micro = (f'<div class="card" style="background:#fff4ec;border-color:#e0a27a;padding:10px 14px"><div class="b">マイクロタスクの行列 <span class="small ng" style="color:{ORANGE}">優先</span></div>'
-             f'<div>{chip("then の関数", ORANGE)}{chip("await の続き", ORANGE)}</div></div>')
-    task = (f'<div class="card blue" style="padding:10px 14px"><div class="b">タスクの行列</div>'
-            f'<div>{chip("タイマーの関数", BLUE)}{chip("クリックの関数", BLUE)}{chip("fetch 完了後の処理", BLUE)}</div></div>')
-    runtime = (f'<div class="card white" style="padding:10px 14px"><div class="b">ランタイム（ブラウザ・Node.js）</div>'
-               f'<div class="small muted">タイマー・通信・クリックなど、<br>「待つ」仕事を JavaScript の外で引き受ける</div></div>')
-    queues = (f'<div class="col" style="gap:8px;width:360px">{micro}{task}'
-              f'<div class="row" style="gap:8px;margin-left:20px">{line_arrow("up", 40, BLUE)}<span class="small" style="color:{BLUE}">終わったら並ぶ</span></div>{runtime}</div>')
-    l1 = f'<div class="col" style="align-items:center;gap:4px;margin-top:120px;width:80px;white-space:nowrap">{line_arrow("left", 70, GREEN)}<span class="small" style="color:{GREEN_TEXT}">渡して<br>実行</span></div>'
-    l2 = f'<div class="col" style="align-items:center;gap:4px;margin-top:120px;width:80px;white-space:nowrap">{line_arrow("left", 70, GREEN)}<span class="small" style="color:{GREEN_TEXT}">取り出す</span></div>'
-    return f'<div class="title">イベントループ：1 つのコールスタックに、仕事を順番に渡す</div><div class="row" style="align-items:flex-start;gap:10px">{engine}{l1}{loop}{l2}{queues}</div>'
 
 
 # ---------- x31 MCP のやり取り ----------
