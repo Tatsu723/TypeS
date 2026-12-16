@@ -1,311 +1,368 @@
-import figPipeline from '../figures/x35-pipeline.png';
+import figBuildSteps from '../figures/x35-build-steps.png';
+import figLinker from '../figures/x35-linker.png';
 import figCompileInterpret from '../figures/x35-compile-interpret.png';
 
-## 処理系とは
+## ソースコードと機械語のあいだ
 
-プログラミング言語で書いたプログラム（**ソースコード**）は、コンピュータから見ればただの**文字の並び**です。
-一方で CPU が実行できるのは、**機械語**（「コンピュータの仕組み」の章）だけです。
+「コンピュータの仕組み」の章で、CPU が実行できるのは**機械語**だけだと学びました。
+一方で、人間が書くのは `total = add(980, 98)` のような**ソースコード**です。この間を埋める道具が、この章の主役の4つです。
 
-この間を埋めるのが**処理系**です。処理系は、ソースコードを読み取って意味を解釈し、
+- **コンパイラ**：ソースコードを、より機械に近い言語（アセンブリ言語など）に翻訳する
+- **アセンブラ**：アセンブリ言語を、機械語の数値に置きかえる
+- **リンカ**：別々に翻訳した部品（ファイルやライブラリ）をつないで、1つの**実行ファイル**にする
+- **インタプリタ**：ソースコードを、実行ファイルを作らずに、読みながらその場で実行する
 
-- その場で実行する（**インタプリタ**）
-- 別の言語（多くは機械語）に変換する（**コンパイラ**）
+TypeScript（JavaScript）では、この流れのほとんどがエンジンの中に隠れています（「JavaScriptエンジンとランタイム」の章）。
+そこでこの章では、各段階が目に見える **C 言語**を例に、ソースコードが実行ファイルになるまでを1つずつたどります。
+C を書けるようになる必要はありません。`int` は「整数の型」、`int add(int a, int b)` は「整数を2つ受け取って整数を返す関数」と読めば、TypeScript とほとんど同じです。
 
-のどちらか、または両方を行うソフトです。TypeScript の tsc、JavaScript のエンジン（V8 など）、Python、Rust のコンパイラ（rustc）……どれも処理系です。
+## 4つの段階
 
-「言語」と「処理系」は別物です。言語は「この書き方はこういう意味」という**決まり**で、処理系はその決まりどおりに動く**ソフト**です。
-同じ JavaScript という言語に、Chrome の V8、Firefox の SpiderMonkey、Safari の JavaScriptCore という別々の処理系があるのはそのためです。
+例として、2つのファイルからなる小さなプログラムを使います。
 
-## コンパイラとインタプリタ
+```c
+// math.c：足し算をする関数
+int add(int a, int b) {
+    return a + b;
+}
+```
 
-<Figure src={figCompileInterpret} alt="コンパイラとインタプリタの違い。コンパイラ方式（C、Rust、Go など）は、実行の前にソースコード全体を機械語のファイルに変換しておき、実行するときは機械語を CPU が直接実行する。インタプリタ方式は、処理系がソースコードを読みながらその場で実行する。JavaScript のエンジンは、まずバイトコードに変換してインタプリタで実行し、よく実行される部分だけをその場で機械語にコンパイルする（JIT コンパイル）" width={1140} height={416} />
+```c
+// main.c：add を使って、結果を表示する
+#include <stdio.h>
+
+int add(int a, int b);   // 「add という関数がどこかにある」という宣言だけ
+
+int main(void) {
+    int total = add(980, 98);
+    printf("合計: %d\n", total);
+    return 0;
+}
+```
+
+C のコンパイラ **gcc** は、ふだんは `gcc main.c math.c -o app` の1回のコマンドで実行ファイルを作ります。その中では、次の4つの段階が順に行われています。オプションを付けると、1段階ずつ止めて中身を見られます。
+
+```bash
+$ gcc -E main.c -o main.i     # ① 前処理
+$ gcc -S main.i -o main.s     # ② コンパイル：アセンブリ言語にする
+$ gcc -c main.s -o main.o     # ③ アセンブル：機械語（オブジェクトファイル）にする
+$ gcc -c math.c -o math.o     #    math.c も ①〜③ をまとめて行う
+$ gcc main.o math.o -o app    # ④ リンク：つないで実行ファイルにする
+$ ./app
+合計: 1078
+```
+
+<Figure src={figBuildSteps} alt="ソースコードが実行ファイルになるまでの4つの段階。main.c を ① 前処理で #include を展開した main.i にし、② コンパイラでアセンブリ言語の main.s にし、③ アセンブラで機械語のオブジェクトファイル main.o にする。math.c も同じように math.o にする。④ リンカが main.o・math.o・C の標準ライブラリ（printf がある）をつないで、実行ファイル app を作る。実行するときは、OS が app をメモリに読み込む" width={1160} height={450} />
+
+この章の出力は、Linux（x86-64 の CPU）の gcc で実際に試したものです。CPU や OS が違うと、アセンブリ言語や機械語の中身は変わります（Apple Silicon の Mac なら ARM64 という別の命令になります）。
+
+## ① 前処理
+
+`#include <stdio.h>` は、「`stdio.h` というファイルの中身をここに貼り付けて」という指示です。`printf` などの宣言が書かれていて、貼り付けると main.c は 800 行以上になります。
+このように、コンパイルの前に `#` で始まる行を処理して、ソースコードを組み立て直す段階を**前処理**といいます。C 特有の段階なので、ここでは「そういうものがある」と知っておけば十分です。
+
+## ② コンパイラ：アセンブリ言語に翻訳する
+
+**コンパイラ**は、ソースコードを読み取って、文法や型が正しいかを確かめ、CPU の命令に近い**アセンブリ言語**に翻訳します。`gcc -S` で、math.c の翻訳結果を見てみましょう（説明のために、最適化をしない設定で出力しています）。
+
+```text
+add:
+	pushq	%rbp              ; 関数の始まりの決まった手続き
+	movq	%rsp, %rbp
+	movl	%edi, -4(%rbp)    ; 1つめの引数 a を、メモリの作業場所に置く
+	movl	%esi, -8(%rbp)    ; 2つめの引数 b を、メモリの作業場所に置く
+	movl	-4(%rbp), %edx    ; a をレジスタ edx に読み込む
+	movl	-8(%rbp), %eax    ; b をレジスタ eax に読み込む
+	addl	%edx, %eax        ; eax = eax + edx（結果は eax に入る）
+	popq	%rbp
+	ret                       ; 呼び出し元に戻る（戻り値は eax）
+```
+
+`return a + b;` の1行が、「メモリから**レジスタ**に読み込む → 足す → 戻る」という細かい命令の列になっています。「コンピュータの仕組み」の章で見た `LOAD` / `ADD` の例と同じ形です。
+
+コンパイラの仕事は、翻訳だけではありません。
+
+- **エラーを見つける**：文法の間違いや型の矛盾があると、ここで**コンパイルエラー**になり、実行ファイルは作られない
+- **最適化する**：同じ意味のまま、より速く・小さい命令の列にする
+
+最適化の例を見てみましょう。`gcc -O2`（最適化を強くする設定）で、次の関数をコンパイルします。
+
+```c
+int price(void) { return 980 + 98; }
+```
+
+```text
+price:
+	movl	$1078, %eax       ; 足し算は消えて、答えの 1078 を入れるだけになった
+	ret
+```
+
+`980 + 98` は実行するたびに同じ答えになるので、コンパイラが**前もって計算して**しまいました。実行するときには足し算の命令すら残っていません。
+「実行の前に、できる仕事を済ませておく」——これがコンパイラを使う大きな理由です。
+
+<Note title="TypeScript の tsc もコンパイラ">
+tsc も、TypeScript を読み取って型を確かめ、JavaScript に翻訳するコンパイラです。翻訳先が機械語に近い言語ではなく、JavaScript という別の高級言語なので、**トランスパイラ**とも呼ばれます。
+型エラーが「実行する前に」見つかるのは、コンパイラが翻訳のついでに型を確かめているからです（TypeScript編の「この教材の使い方」の章）。
+</Note>
+
+## ③ アセンブラ：機械語の数値に置きかえる
+
+**アセンブラ**は、アセンブリ言語の命令を、CPU が読める機械語の**数値**に置きかえます。アセンブリ言語の命令と機械語は、ほぼ **1 対 1** に対応しています。
+できあがったファイル（`.o`）を**オブジェクトファイル**といいます。`objdump -d` で中身を見ると、左が番地、真ん中が機械語（16進数のバイト）、右がそれに対応するアセンブリ言語です。
+
+```text
+$ objdump -d math.o
+0000000000000000 <add>:
+   0:	55                   	push   %rbp
+   1:	48 89 e5             	mov    %rsp,%rbp
+   4:	89 7d fc             	mov    %edi,-0x4(%rbp)
+   7:	89 75 f8             	mov    %esi,-0x8(%rbp)
+   a:	8b 55 fc             	mov    -0x4(%rbp),%edx
+   d:	8b 45 f8             	mov    -0x8(%rbp),%eax
+  10:	01 d0                	add    %edx,%eax
+  12:	5d                   	pop    %rbp
+  13:	c3                   	ret
+```
+
+`add %edx,%eax` という命令は、`01 d0` という2バイトの数になりました。CPU は、メモリに並んだこの数を読んで実行します。
+
+### 住所がまだわからない命令
+
+ところが、main.o には困ったことがあります。main.c の中で呼んでいる `add` は math.c にあり、`printf` は C の標準ライブラリにあるので、main.o を作る時点では**どこにあるかわからない**のです。
+アセンブラは、その場所を**空けておき**、「ここには add の番地を入れること」というメモ（**再配置情報**）を残します。
+
+```text
+$ objdump -dr main.o
+  12:	e8 00 00 00 00       	call   ...       ; e8 は「呼び出し」。行き先はまだ 00 00 00 00
+			13: R_X86_64_PLT32	add-0x4          ; ← 「13番地に add の場所を入れて」というメモ
+```
+
+オブジェクトファイルには、機械語と一緒に、「このファイルで**定義した**名前」と「このファイルが**使っているのに定義していない**名前」の一覧（**シンボル表**）も入っています。`nm` コマンドで見られます。
+
+```text
+$ nm main.o                 $ nm math.o
+                 U add      0000000000000000 T add
+0000000000000000 T main
+                 U printf
+```
+
+`T` は「このファイルで定義した」、`U` は「使っているが、まだ見つかっていない（undefined）」という意味です。
+
+## ④ リンカ：部品をつないで実行ファイルにする
+
+**リンカ**は、いくつものオブジェクトファイルとライブラリを1つにつなぎます。やっていることは次の2つです。
+
+1. **並べて番地を決める**：それぞれのファイルの機械語を並べ、`main` は何番地、`add` は何番地、と最終的な場所を決める
+2. **空けておいた場所を埋める**：再配置情報のメモに従って、`call` の行き先などに、決まった番地を書き込む
+
+<Figure src={figLinker} alt="リンカの仕事。main.o は main を定義していて、add と printf を使っているが見つかっていない（U）。math.o は add を定義している（T）。リンカは2つを並べて、main を 0x1149 番地、add を 0x1182 番地に置き、main の中の call add の空欄に add の番地を書き込む。printf は C の標準ライブラリ libc にあり、実行するときに OS がつなぐ（動的リンク）" width={1160} height={570} />
+
+```text
+$ nm app | grep -E " (main|add)$"
+0000000000001149 T main
+0000000000001182 T add
+```
+
+つなぐ相手が見つからないと、**リンクエラー**になります。math.o を渡し忘れると、次のように表示されます。
+
+```text
+$ gcc main.o -o app
+main.c:(.text+0x13): undefined reference to `add'
+collect2: error: ld returned 1 exit status
+```
+
+`ld` は Linux のリンカの名前です。コンパイルエラー（書き方の間違い）とは違い、「**どこにも定義が見つからない**」というエラーなので、ソースコードを読み直すより、「つなぐファイルやライブラリを渡し忘れていないか」「名前のつづりが宣言と定義で同じか」を確かめます。
+
+### ライブラリ：静的リンクと動的リンク
+
+`printf` は、自分で書いていないのに使えました。C の**標準ライブラリ**（libc）という、よく使う関数をまとめた部品に入っているからです。ライブラリのつなぎ方は2通りあります。
+
+- **静的リンク**：ライブラリの機械語を、実行ファイルの中に**コピーして**入れる。実行ファイルだけで動くが、大きくなる
+- **動的リンク**：実行ファイルには「libc の printf を使う」とだけ書いておき、**実行するときに** OS がライブラリをメモリに読み込んでつなぐ。多くのアプリで1つのライブラリを共有でき、ライブラリを更新すれば全員に反映される
+
+動的リンクのライブラリは、Linux では `.so`、Windows では `.dll`、macOS では `.dylib` という拡張子です。`ldd` で、実行ファイルがどのライブラリを使うかを確かめられます。
+
+```text
+$ ldd app
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6
+	/lib64/ld-linux-x86-64.so.2
+```
+
+### 実行ファイルを実行するとき
+
+できあがった実行ファイルは、機械語・データ・シンボル表などを決まった形式で詰めたファイルです。形式は OS ごとに違い、Linux は **ELF**、Windows は **PE**（`.exe`）、macOS は **Mach-O** です。だから、Windows 用の `.exe` はそのままでは macOS で動きません。
+
+`./app` と入力すると、OS（「OS」の章）は実行ファイルを読んでメモリに配置し、動的リンクのライブラリをつないでから、`main` の先頭の命令に CPU を向けます。ここから先は、「コンピュータの仕組み」の章で学んだ「取り出し → 解読 → 実行」のくり返しです。
+
+<Quiz
+  q="main.c で add を呼んでいるのに、math.o を渡さずにリンクしようとすると、何が起きるでしょう？"
+  choices={["リンカが add の定義を見つけられず、undefined reference のエラーになる", "コンパイラが文法エラーを出す", "実行ファイルはできるが、実行すると 0 が表示される"]}
+  answer={0}
+  explain="main.o の中の call add は、場所が空いたままです。リンカは add の定義を探しますが、渡されたファイルのどこにもないので、リンクエラーになります。"
+/>
+
+## TypeScript でアセンブラとリンカを真似してみる
+
+アセンブラとリンカの中心の考え方は、次の3つです。
+
+- アセンブラは、命令を数に置きかえる。名前（ラベル）の場所はまだ決めず、**メモを残す**
+- 各ファイルは、「自分が定義した名前」の一覧を持つ
+- リンカは、ファイルを**並べて**名前の最終的な番地を決め、メモの場所を**埋める**
+
+これを、命令が6種類しかない小さな CPU で再現してみましょう。最後に、できあがった機械語を実行する CPU の真似（仮想マシン）も付けています。
+
+```ts
+// 命令の種類と、その機械語の番号
+const OPCODES = { push: 1, plus: 2, call: 3, ret: 4, print: 5, halt: 6 } as const;
+type Op = keyof typeof OPCODES;
+const isOp = (s: string): s is Op => s in OPCODES;
+
+type ObjectFile = {
+  name: string;
+  code: number[];                                // 機械語（命令の番号と引数を交互に並べる）
+  symbols: Record<string, number>;               // このファイルで定義した名前 → ファイルの中での位置
+  relocations: { at: number; symbol: string }[]; // 「at の場所に symbol の番地を入れて」というメモ
+};
+
+// アセンブラ：1行1命令のアセンブリ言語 → オブジェクトファイル
+function assemble(name: string, source: string): ObjectFile {
+  const lines = source.split("\n").map((l) => l.replace(/;.*/, "").trim()).filter((l) => l !== "");
+  const code: number[] = [];
+  const symbols: Record<string, number> = {};
+  const relocations: ObjectFile["relocations"] = [];
+  for (const line of lines) {
+    if (line.endsWith(":")) {
+      symbols[line.slice(0, -1)] = code.length; // ラベル：ここの位置を覚えておく
+      continue;
+    }
+    const [op, arg = "0"] = line.split(/\s+/);
+    if (!isOp(op)) throw new Error(`${name}：知らない命令「${op}」`);
+    code.push(OPCODES[op]);
+    if (/^-?\d+$/.test(arg)) {
+      code.push(Number(arg));
+    } else {
+      relocations.push({ at: code.length, symbol: arg }); // 名前の番地はまだ決まらない
+      code.push(0);                                       // とりあえず 0 で空けておく
+    }
+  }
+  return { name, code, symbols, relocations };
+}
+
+// リンカ：オブジェクトファイルを並べて、空けておいた場所を埋める
+function link(objects: ObjectFile[]): number[] {
+  const program: number[] = [];
+  const addressOf: Record<string, number> = {};
+  const bases: number[] = [];
+  for (const obj of objects) {
+    bases.push(program.length); // このファイルを置く先頭の番地
+    for (const [symbol, offset] of Object.entries(obj.symbols)) {
+      if (symbol in addressOf) throw new Error(`リンクエラー：${symbol} が2か所で定義されています`);
+      addressOf[symbol] = program.length + offset;
+    }
+    program.push(...obj.code);
+  }
+  objects.forEach((obj, i) => {
+    for (const r of obj.relocations) {
+      const address = addressOf[r.symbol];
+      if (address === undefined) throw new Error(`リンクエラー：undefined reference to '${r.symbol}'`);
+      program[bases[i] + r.at] = address;
+    }
+  });
+  return program;
+}
+
+// 小さな CPU：番地 0 から命令を実行する
+function run(program: number[]): void {
+  const stack: number[] = [];   // 計算用の値を積む場所
+  const returns: number[] = []; // 戻る場所（コールスタック）
+  let pc = 0;                   // プログラムカウンタ
+  for (;;) {
+    const op = program[pc];
+    const arg = program[pc + 1];
+    pc += 2;
+    if (op === OPCODES.push) stack.push(arg);
+    else if (op === OPCODES.plus) stack.push(stack.pop()! + stack.pop()!);
+    else if (op === OPCODES.call) { returns.push(pc); pc = arg; } // 戻る場所を覚えて、ジャンプ
+    else if (op === OPCODES.ret) pc = returns.pop()!;
+    else if (op === OPCODES.print) console.log("出力:", stack.pop());
+    else if (op === OPCODES.halt) return;
+    else throw new Error(`番地 ${pc - 2} に知らない命令 ${op}`);
+  }
+}
+
+const mainObj = assemble("main.o", `
+main:
+  push 980
+  push 98
+  call add    ; add はこのファイルにはない
+  print
+  halt
+`);
+const mathObj = assemble("math.o", `
+add:
+  plus
+  ret
+`);
+
+console.log("main.o の機械語:", mainObj.code.join(" "));
+console.log("main.o のメモ:", mainObj.relocations);
+console.log("math.o の定義:", mathObj.symbols);
+
+const program = link([mainObj, mathObj]);
+console.log("リンク後:", program.join(" "));
+run(program);
+
+try {
+  link([mainObj]); // math.o を渡し忘れた
+} catch (e) {
+  if (e instanceof Error) console.log(e.message);
+}
+```
+
+実行結果を見ると、main.o の `call add` の引数は、アセンブルした時点では `0` です。リンクすると、math.o が main.o のうしろ（番地 10）に置かれ、その `10` が書き込まれます。
+math.o を渡し忘れると、本物の gcc と同じ「undefined reference」のエラーになることも確かめましょう。
+
+<Hint title="試してみよう">
+math.o に `sub:` というラベルと命令を足したり、main.o の `call add` を `call sub` に書き換えたりして、リンク後の番地がどう変わるかを確かめてみましょう。
+`link([mathObj, mainObj])` と順番を入れ替えると、番地 0 が add になってしまい、正しく動かなくなります。本物のリンカが「プログラムの入口（エントリーポイント）」を別に記録しているのは、このためです。
+</Hint>
+
+## インタプリタ：実行ファイルを作らない方法
+
+ここまでの「コンパイル → アセンブル → リンク → 実行」とは違い、**インタプリタ**は、ソースコードを読みながら、その場で実行します。実行ファイルは作りません。
+シェルスクリプトや Python は、この方式（の仲間）で動いています。
+
+<Figure src={figCompileInterpret} alt="コンパイラとインタプリタの違い。コンパイラ方式（C、Rust、Go など）は、実行の前にソースコード全体を機械語のファイルに変換しておき、実行するときは機械語を CPU が直接実行する。インタプリタ方式は、インタプリタがソースコードを読みながらその場で実行する。JavaScript のエンジンは、まずバイトコードに変換してインタプリタで実行し、よく実行される部分だけをその場で機械語にコンパイルする（JIT コンパイル）" width={1140} height={416} />
 
 | 方式 | しくみ | 主な言語 | 特徴 |
 | --- | --- | --- | --- |
-| コンパイラ | 実行の**前に**、全体を機械語に変換しておく | C、C++、Rust、Go | 実行が速い。変換に時間がかかる。OS や CPU ごとに変換し直す |
-| インタプリタ | 処理系がソースを読みながら、**その場で**実行する | シェルスクリプト、昔の JavaScript | すぐ実行できる。毎回解釈するので遅くなりやすい |
-| バイトコード + 仮想マシン | 処理系専用の簡単な命令（**バイトコード**）に変換し、それを実行するプログラム（**仮想マシン**）で動かす | Java、Python | どの OS でも同じバイトコードが動く |
-| JIT コンパイル | 実行しながら、よく使われる部分だけを**その場で**機械語にする | 今の JavaScript、Java | すぐ動き始め、しかも速い。処理系が複雑になる |
+| コンパイラ | 実行の**前に**、全体を機械語に変換し、リンクして実行ファイルを作る | C、C++、Rust、Go | 実行が速い。変換に時間がかかる。OS や CPU ごとに作り直す |
+| インタプリタ | ソースを読みながら、**その場で**実行する | シェルスクリプト、昔の JavaScript | すぐ実行できる。どの OS でも同じソースが動く。毎回読むので遅くなりやすい |
+| バイトコード + 仮想マシン | 専用の簡単な命令（**バイトコード**）にコンパイルし、それを実行するプログラム（**仮想マシン**）で動かす | Java、Python | どの OS でも同じバイトコードが動く |
+| JIT コンパイル | 実行しながら、よく使われる部分だけを**その場で**機械語にコンパイルする | 今の JavaScript、Java | すぐ動き始め、しかも速い。仕組みが複雑になる |
 
-TypeScript の tsc のように、ある言語を**別の高級言語**（JavaScript）に変換するものは、**トランスパイラ**とも呼ばれます。
+上の TypeScript の例の `run` 関数は、自分で決めた命令の列を読んで1つずつ実行する、小さな**仮想マシン**（インタプリタの一種）になっています。
 
-<Note title="Rust のコンパイルに時間がかかる理由">
-「Tauri入門」の章で、最初のビルドに数分かかりました。Rust はコンパイラ方式で、実行する前にプログラム全体を、OS と CPU に合わせた機械語へ変換し、さらに速く動くように最適化しているからです。
-その代わり、できあがったアプリは処理系なしで、直接 CPU の上で速く動きます。
-</Note>
+## 身近な道具に当てはめると
 
-## 処理系の中の段階
+この教材で使ってきた道具も、この章の言葉で説明できます。
 
-コンパイラでもインタプリタでも、処理系の前半はほとんど同じ手順でソースコードを読み取ります。
-
-<Figure src={figPipeline} alt="処理系の中の段階。ソースコード 1 + 2 * x という文字の並びを、① 字句解析でトークンの列（数 1、記号 +、数 2、記号 *、名前 x）に区切り、② 構文解析で木の形（構文木）にし、③ 意味解析で名前や型を確かめる。そのあと、インタプリタなら ④ 木をたどって評価し、コンパイラなら ④ 命令の列（コード）を出力する。それぞれの段階で見つかるのが、構文エラー、型エラー、実行時エラー" width={1160} height={468} />
-
-1. **字句解析**：文字の並びを、意味のある最小単位（**トークン**）に区切る。`count+=12` なら `count`（名前）、`+=`（記号）、`12`（数）の3つ
-2. **構文解析**：トークンの列を、文法に従って**構文木**（**AST**、抽象構文木）という木の形に組み立てる。かっこの閉じ忘れなど、文法に合わないとここで**構文エラー**になる
-3. **意味解析**：名前がどの宣言を指しているか（スコープ）、型が合っているかを確かめる。TypeScript の**型エラー**はここで見つかる
-4. **評価・コード生成**：インタプリタなら木をたどって実際に計算する。コンパイラなら木から別の言語のコードを出力する。実行中に起きる問題が**実行時エラー**
-
-TypeScript編の「値と演算」の章で、式を木の形にして下の枝から計算する話をしました。あれが、まさに 2 と 4 の段階です。
-
-## 小さな処理系を作ってみる
-
-段階ごとの仕事を実感するために、四則演算とかっこが使える**電卓言語**の処理系を作ってみましょう。この章のコードは、すべてエディタで実行できます。
-
-### 字句解析：文字の並びをトークンに区切る
-
-1文字ずつ見ていき、数字が続く間は1つの数、記号なら1つの記号として区切ります。
-
-```ts
-type Token =
-  | { kind: "num"; value: number }
-  | { kind: "op"; value: "+" | "-" | "*" | "/" | "(" | ")" };
-
-function tokenize(source: string): Token[] {
-  const tokens: Token[] = [];
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    if (ch === " ") {
-      i++; // 空白は読み飛ばす
-    } else if (/[0-9]/.test(ch)) {
-      let digits = "";
-      while (i < source.length && /[0-9.]/.test(source[i])) digits += source[i++];
-      tokens.push({ kind: "num", value: Number(digits) });
-    } else if (ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "(" || ch === ")") {
-      tokens.push({ kind: "op", value: ch });
-      i++;
-    } else {
-      throw new Error(`字句エラー：${i} 文字目の「${ch}」は使えません`);
-    }
-  }
-  return tokens;
-}
-
-console.log(tokenize("12 + 3 * (4 - 1)"));
-```
-
-`12` が「1」と「2」に分かれず、1つの数になっていることを確かめましょう。`"12 + 3 ?"` のように使えない文字を入れると、この段階でエラーになります。
-
-### 構文解析と評価：木を作って、下から計算する
-
-次に、トークンの列から構文木を作ります。ここでは**再帰下降構文解析**という、文法の決まりをそのまま関数にする方法を使います。電卓言語の文法は次のとおりです。
-
-```text
-式   ＝ 項 （ ("+" か "-") 項 ）のくり返し        例：1 + 2 * 3 - 4
-項   ＝ 因子 （ ("*" か "/") 因子 ）のくり返し    例：2 * 3
-因子 ＝ 数 ／ "(" 式 ")"                           例：3 や (1 + 2)
-```
-
-「式は項の足し算」「項は因子のかけ算」と、`*` のほうが**内側**で定義されているのがポイントです。こう書くだけで、「かけ算が先」という優先順位が木の形に表れます。
-
-```ts
-type Token = { kind: "num"; value: number } | { kind: "op"; value: string };
-
-function tokenize(source: string): Token[] {
-  const tokens: Token[] = [];
-  for (const m of source.matchAll(/\s*(?:(\d+(?:\.\d+)?)|(.))/g)) {
-    if (m[1] !== undefined) tokens.push({ kind: "num", value: Number(m[1]) });
-    else if (m[2] !== undefined && "+-*/()".includes(m[2])) tokens.push({ kind: "op", value: m[2] });
-    else if (m[2] !== undefined) throw new Error(`字句エラー：「${m[2]}」は使えません`);
-  }
-  return tokens;
-}
-
-// 構文木（AST）の形
-type Node =
-  | { type: "num"; value: number }
-  | { type: "binary"; op: string; left: Node; right: Node };
-
-function parse(tokens: Token[]): Node {
-  let pos = 0;
-  const peek = (): Token | undefined => tokens[pos];
-
-  function expr(): Node {
-    let node = term();
-    while (peek()?.value === "+" || peek()?.value === "-") {
-      const op = String(tokens[pos++].value);
-      node = { type: "binary", op, left: node, right: term() };
-    }
-    return node;
-  }
-
-  function term(): Node {
-    let node = factor();
-    while (peek()?.value === "*" || peek()?.value === "/") {
-      const op = String(tokens[pos++].value);
-      node = { type: "binary", op, left: node, right: factor() };
-    }
-    return node;
-  }
-
-  function factor(): Node {
-    const t = tokens[pos++];
-    if (t?.kind === "num") return { type: "num", value: t.value };
-    if (t?.value === "(") {
-      const node = expr();
-      if (tokens[pos++]?.value !== ")") throw new Error("構文エラー：「)」が必要です");
-      return node;
-    }
-    throw new Error(`構文エラー：ここに数か「(」が必要です`);
-  }
-
-  const tree = expr();
-  if (pos < tokens.length) throw new Error("構文エラー：式のあとに余計なものがあります");
-  return tree;
-}
-
-// 評価：木を下の枝から計算する
-function evaluate(node: Node): number {
-  if (node.type === "num") return node.value;
-  const l = evaluate(node.left);
-  const r = evaluate(node.right);
-  switch (node.op) {
-    case "+": return l + r;
-    case "-": return l - r;
-    case "*": return l * r;
-    case "/":
-      if (r === 0) throw new Error("実行時エラー：0 で割ることはできません");
-      return l / r;
-    default: throw new Error(`知らない演算子：${node.op}`);
-  }
-}
-
-const source = "1 + 2 * (3 + 1)";
-const tree = parse(tokenize(source));
-console.log(JSON.stringify(tree, null, 2));
-console.log(source, "=", evaluate(tree));
-```
-
-出力された構文木を見ると、一番外側が `+` で、その右側の枝に `*` が入っています。TypeScript編の「値と演算」の章の木と同じ形です。
-`evaluate` は、左右の枝を**先に**評価してから自分の演算をするので、自然と「下の枝から」計算されます。
-
-`source` を書き換えて、次のことを試してみましょう。
-
-- `"(1 + 2"` → 構文解析の段階で**構文エラー**（計算は1回も行われない）
-- `"1 / (2 - 2)"` → 構文は正しいので木はできるが、評価の途中で**実行時エラー**
-- `"10 - 4 - 3"` → `(10 - 4) - 3 = 3` になる。`while` で左から順に木を伸ばしているので、左から計算される（左結合）
+- **tsc**：TypeScript → JavaScript のコンパイラ（トランスパイラ）。型を確かめたら、型を取り除いて出力する
+- **Vite のビルド**（「フロントエンド」の章）：たくさんの `.ts` / `.tsx` ファイルを、`import` / `export` をたどってつなぎ、ブラウザ用の少数のファイルにまとめる。`import` は「ほかのファイルにある名前を使う」、`export` は「この名前を定義している」という宣言なので、**リンカ**とよく似た仕事です（この役割の道具を**バンドラ**といいます）
+- **JavaScript エンジン**（V8 など）：インタプリタと JIT コンパイラを組み合わせて JavaScript を実行する（「JavaScriptエンジンとランタイム」の章）
+- **Rust の cargo build**（「Tauri入門」の章）：Rust のコンパイラが機械語にし、リンカが標準ライブラリや Tauri とつないで実行ファイルを作る。最初のビルドに時間がかかるのは、たくさんのライブラリをすべてコンパイルしているから
+- **「Android 向けのコンパイル先を追加する」**（「Tauriでモバイルへ」の章）：パソコンの上で、スマートフォンの CPU（ARM）向けの機械語を作るための準備。ほかの CPU や OS 向けに作ることを**クロスコンパイル**といいます
 
 <Quiz
-  q="電卓言語で 2 * 3 + 4 を構文解析すると、木の一番上（根）になる演算子はどれでしょう？"
-  choices={["+", "*", "どちらでもない"]}
+  q="アセンブラの仕事として正しいのはどれでしょう？"
+  choices={["アセンブリ言語の命令を、機械語の数値に置きかえる", "複数のオブジェクトファイルをつないで実行ファイルにする", "ソースコードを読みながら、その場で実行する"]}
   answer={0}
-  explain="式は「項の足し算」なので、まず 2 * 3 が1つの項としてまとまり、それと 4 を + でつなぐ木になります。最後に計算されるものが根になります。"
-/>
-
-### コンパイラにする：木から命令の列を作る
-
-さっきの処理系は、木をたどってその場で計算する**インタプリタ**でした。今度は、木から**命令の列**を作る**コンパイラ**と、その命令を実行する小さな**仮想マシン**を作ってみます。
-
-仮想マシンは**スタック**（後から積んだものを先に取り出す、皿の山のような入れ物）を1つ持ち、次の命令だけを実行できるとします。
-
-- `push n`：数 n をスタックに積む
-- `add` / `sub` / `mul` / `div`：上の2つを取り出して計算し、結果を積む
-
-```ts
-type Node =
-  | { type: "num"; value: number }
-  | { type: "binary"; op: "+" | "-" | "*" | "/"; left: Node; right: Node };
-
-type Instr = { code: "push"; value: number } | { code: "add" | "sub" | "mul" | "div" };
-
-// コンパイラ：左の枝 → 右の枝 → 自分、の順に命令を並べる
-function compile(node: Node): Instr[] {
-  if (node.type === "num") return [{ code: "push", value: node.value }];
-  const opCode = { "+": "add", "-": "sub", "*": "mul", "/": "div" } as const;
-  return [...compile(node.left), ...compile(node.right), { code: opCode[node.op] }];
-}
-
-// 仮想マシン：命令を上から1つずつ実行する
-function run(program: Instr[]): number {
-  const stack: number[] = [];
-  for (const instr of program) {
-    if (instr.code === "push") {
-      stack.push(instr.value);
-    } else {
-      const r = stack.pop()!;
-      const l = stack.pop()!;
-      const result =
-        instr.code === "add" ? l + r : instr.code === "sub" ? l - r : instr.code === "mul" ? l * r : l / r;
-      stack.push(result);
-    }
-    console.log(instr.code.padEnd(4), "value" in instr ? String(instr.value).padEnd(3) : "   ", "スタック:", stack);
-  }
-  return stack[0];
-}
-
-// 1 + 2 * (3 + 1) の構文木（さっきの parse が作るものと同じ形）
-const tree: Node = {
-  type: "binary", op: "+",
-  left: { type: "num", value: 1 },
-  right: {
-    type: "binary", op: "*",
-    left: { type: "num", value: 2 },
-    right: { type: "binary", op: "+", left: { type: "num", value: 3 }, right: { type: "num", value: 1 } },
-  },
-};
-
-const program = compile(tree);
-console.log(program.map((i) => ("value" in i ? `${i.code} ${i.value}` : i.code)).join("\n"));
-console.log("結果:", run(program));
-```
-
-コンパイルが終わった命令の列には、もうかっこも優先順位もありません。仮想マシンは何も考えずに、上から順に実行するだけです。
-**「読み取って考える」仕事を実行の前に済ませておく**——これがコンパイラの考え方です。
-
-Java や Python の処理系は、まさにこのような**バイトコード**（仮想マシン用の命令）にコンパイルしてから実行しています。JavaScript のエンジン V8 も、最初にバイトコードを作ります（「JavaScriptエンジンとランタイム」の章）。
-本物のコンパイラ（C や Rust）は、命令の列を CPU の機械語で出力します。機械語の命令も、「レジスタに読み込む」「足す」「書き出す」といった、ここで作った命令と同じくらい単純なものです（「コンピュータの仕組み」の章）。
-
-## TypeScript の処理系の中身
-
-ここまでの知識で、tsc が何をしているかを説明できます。tsc の中は、大きく次の部品に分かれています。
-
-1. **スキャナー**（字句解析）：ソースコードをトークンに区切る
-2. **パーサー**（構文解析）：構文木を作る。型注釈（`: number`）も木の一部になる
-3. **バインダー**：名前と宣言を結びつけ、スコープ（どこからどの変数が見えるか）を決める
-4. **チェッカー**（意味解析）：型を推論し、型が合っているかを確かめる。**型エラーはここで見つかる**
-5. **エミッター**（コード生成）：構文木から**型の部分を取り除いて**、JavaScript を出力する
-
-```ts
-// TypeScript（入力）
-type User = { name: string; age: number };
-
-function greet(user: User): string {
-  return `${user.name}さん（${user.age}歳）`;
-}
-
-console.log(greet({ name: "佐藤", age: 20 }));
-```
-
-```js
-// JavaScript（tsc の出力）
-function greet(user) {
-    return `${user.name}さん（${user.age}歳）`;
-}
-console.log(greet({ name: "佐藤", age: 20 }));
-```
-
-`type User` も `: User` も `: string` も、出力にはまったく残っていません。型は**チェッカーが使うためだけの情報**で、実行される JavaScript には存在しないのです（これを**型消去**といいます）。
-ここから、TypeScript編で学んだいくつかのことが説明できます。
-
-- 実行中に「この値は `User` 型か？」を調べることはできない。調べられるのは `typeof` や `in` のような、**JavaScript に残る**手がかりだけ（「型の絞り込み」の章）
-- `as` で型を言い張っても、実行時には何のチェックも行われない（「型の抜け穴と道具」の章）
-- 外から届いた JSON の形は、実行時に Zod などで確かめる必要がある（「バックエンド」の章）
-
-<Note title="型チェックをしない変換もある">
-Vite（の中の esbuild）や、`node main.ts` での直接実行は、スキャナー・パーサー・エミッターに相当する仕事だけを高速に行い、**チェッカーを動かしません**。型を取り除くだけなら、型が正しいかを調べなくてもできるからです。
-そのため、開発サーバーが動いていても型エラーが残っていることがあります。`npx tsc --noEmit` や、この教材のエディタのように型チェックを別に行うことが大切です（「コマンドライン」の章）。
-</Note>
-
-<Quiz
-  q="TypeScript の型エラーは、処理系のどの段階で見つかるでしょう？"
-  choices={["意味解析（チェッカー）", "JavaScript を実行しているとき", "字句解析（スキャナー）"]}
-  answer={0}
-  explain="型エラーは、構文木ができたあと、チェッカーが型を確かめる段階で見つかります。実行はしていないので、静的なチェックです。"
+  explain="アセンブラはアセンブリ言語を機械語に置きかえます。ファイルをつなぐのはリンカ、読みながら実行するのはインタプリタの仕事です。"
 />
 
 <Quiz
-  q="TypeScript の型注釈は、実行される JavaScript ではどうなるでしょう？"
-  choices={["取り除かれて残らない", "実行時に型をチェックするコードになる", "コメントとして残る"]}
+  q="Windows 用にビルドした .exe ファイルが、そのままでは macOS で動かない理由として正しいのはどれでしょう？"
+  choices={["実行ファイルの形式（PE と Mach-O）や、使うライブラリ・OS の機能が違うから", "ファイル名の拡張子が違うから", "macOS には CPU がないから"]}
   answer={0}
-  explain="tsc のエミッターは型の部分を取り除いて JavaScript を出力します（型消去）。型は実行時には存在しません。"
+  explain="実行ファイルの形式は OS ごとに違い、中の機械語がつなぐライブラリや OS の機能も違います。CPU の種類が違えば、機械語そのものも作り直す必要があります。"
 />
