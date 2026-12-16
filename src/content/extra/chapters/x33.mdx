@@ -1,0 +1,310 @@
+## この演習で作るもの
+
+「フロントエンド」「バックエンド」「フロントとバックをつなぐ」の章で学んだことを組み合わせて、**ひとことメモ**アプリを作り、インターネットに公開します。
+
+- ひとことメモ（1〜140文字）を投稿できる
+- 投稿したメモが、新しい順に一覧で表示される
+- メモを削除できる
+
+小さなアプリですが、「画面（React）→ API の呼び出し（Hono RPC）→ 入力のチェック（Zod）→ データの保存 → 画面の更新」という、Web アプリの基本の流れがすべて入っています。
+
+```text
+ブラウザ（React）                         Cloudflare Workers（Hono）
+  入力欄に「牛乳を買う」と書いて送信
+    └─ client.api.memos.$post(...) ──→  POST /api/memos
+                                          Zod で 1〜140 文字かを確かめる
+                                          メモを保存して、作ったメモを返す
+    ┌─ 作ったメモ（JSON） ←────────────
+  一覧の先頭に追加して表示
+```
+
+<Note title="この演習のデータの置き場所">
+この演習では、話を簡単にするために、メモをサーバーの**メモリ**（変数）に置きます。
+そのため、開発サーバーを再起動したり、Cloudflare がサーバーを入れ替えたりすると、メモは消えてしまいます。
+データを消えないように保存する方法は、このあとの「データベースの基礎」「TypeScriptから使う」の章で学びます。発展課題で置き換えてみましょう。
+</Note>
+
+## ステップ1：プロジェクトを用意する
+
+Vite の React + TypeScript のテンプレートから始めて、Hono と Zod、Cloudflare Workers の道具を追加します。
+
+```bash
+$ npm create vite@latest my-memo -- --template react-ts
+$ cd my-memo
+$ npm install
+$ npm install hono zod @hono/zod-validator
+$ npm install -D wrangler @cloudflare/vite-plugin
+```
+
+`vite.config.ts` に Cloudflare のプラグインを足すと、`npm run dev` 1つで画面と API の両方が動くようになります（「フロントとバックをつなぐ」の章）。
+
+```tsx
+// vite.config.ts
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { cloudflare } from "@cloudflare/vite-plugin";
+
+export default defineConfig({
+  plugins: [react(), cloudflare()],
+});
+```
+
+Workers の設定ファイルを作ります。
+
+```jsonc
+// wrangler.jsonc
+{
+  "name": "my-memo",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+}
+```
+
+- `main`：API のプログラムの場所
+- `not_found_handling`：画面の URL には `index.html` を返す
+- `run_worker_first`：`/api/` で始まるリクエストは、画面のファイルより先に API（Hono）に渡す
+
+できあがりのフォルダの形は、次のようになります。
+
+```text
+my-memo/
+├── server/
+│   └── index.ts        API（ステップ2）
+├── src/
+│   ├── api.ts          API を呼ぶクライアント（ステップ3）
+│   ├── App.tsx         画面（ステップ4）
+│   ├── App.module.css
+│   └── main.tsx
+├── vite.config.ts
+├── wrangler.jsonc
+└── package.json
+```
+
+## ステップ2：API を作る
+
+`server/index.ts` を作り、メモの一覧・追加・削除の3つの API を作ります。
+
+```tsx
+// server/index.ts
+import { Hono } from "hono";
+import { z } from "zod";
+import { zValidator } from "@hono/zod-validator";
+
+type Memo = { id: number; text: string; createdAt: string };
+
+// 簡単にするため、データはメモリに置く（再起動すると消える）
+let memos: Memo[] = [];
+let nextId = 1;
+
+const app = new Hono()
+  .get("/api/memos", (c) => c.json(memos))
+  .post(
+    "/api/memos",
+    zValidator("json", z.object({ text: z.string().trim().min(1).max(140) })),
+    (c) => {
+      const { text } = c.req.valid("json");
+      const memo: Memo = { id: nextId++, text, createdAt: new Date().toISOString() };
+      memos = [memo, ...memos]; // 新しいものを先頭に（「値と参照」の章のイミュータブルな更新）
+      return c.json(memo, 201);
+    },
+  )
+  .delete("/api/memos/:id", zValidator("param", z.object({ id: z.coerce.number() })), (c) => {
+    const { id } = c.req.valid("param");
+    memos = memos.filter((m) => m.id !== id);
+    return c.json({ ok: true });
+  });
+
+export type AppType = typeof app;
+export default app;
+```
+
+ルートを `.get(...).post(...).delete(...)` とつなげて書き、その型を `AppType` として export しているのがポイントです（「フロントとバックをつなぐ」の章の Hono RPC）。
+
+### API だけで動かしてみる
+
+画面を作る前に、API が正しく動くかを確かめます。`npm run dev` で開発サーバーを起動し、別のターミナルで `curl` を使ってリクエストを送ってみましょう（「Webの仕組み」の章）。
+
+```bash
+$ curl -X POST http://localhost:5173/api/memos \
+    -H "Content-Type: application/json" -d '{"text":"牛乳を買う"}'
+{"id":1,"text":"牛乳を買う","createdAt":"2026-12-16T03:00:00.000Z"}
+
+$ curl http://localhost:5173/api/memos
+[{"id":1,"text":"牛乳を買う","createdAt":"2026-12-16T03:00:00.000Z"}]
+
+$ curl -i -X POST http://localhost:5173/api/memos \
+    -H "Content-Type: application/json" -d '{"text":""}'
+HTTP/1.1 400 Bad Request
+```
+
+空のメモを送ると、Zod のチェックで `400 Bad Request` が返ってくることも確かめましょう。**画面の側でチェックしていても、API の側でも必ずチェックする**のが基本です（「セキュリティ」の章）。
+
+## ステップ3：API を呼ぶクライアントを作る
+
+`src/api.ts` に、Hono RPC のクライアントを作ります。
+
+```tsx
+// src/api.ts
+import { hc, type InferResponseType } from "hono/client";
+import type { AppType } from "../server";
+
+export const client = hc<AppType>("/");
+
+// API が返す値から、メモの型を取り出す（サーバーの型と自動でそろう）
+export type Memo = InferResponseType<typeof client.api.memos.$get>[number];
+```
+
+`Memo` の型を画面側でもう一度書く必要はありません。サーバーで `Memo` の形を変えれば、画面側の型も自動で変わります。
+
+## ステップ4：画面を作る
+
+`src/App.tsx` を、次のように書き換えます。
+
+```tsx
+// src/App.tsx
+import { useEffect, useState, type FormEvent } from "react";
+import { client, type Memo } from "./api";
+import styles from "./App.module.css";
+
+export default function App() {
+  const [memos, setMemos] = useState<Memo[]>([]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  // 最初に1回だけ、一覧を読み込む
+  useEffect(() => {
+    (async () => {
+      const res = await client.api.memos.$get();
+      setMemos(await res.json());
+    })();
+  }, []);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault(); // フォームの送信でページが再読み込みされるのを止める
+    setError("");
+    const res = await client.api.memos.$post({ json: { text } });
+    if (!res.ok) {
+      setError("メモは 1〜140 文字で入力してください");
+      return;
+    }
+    const memo = await res.json();
+    setMemos([memo, ...memos]);
+    setText("");
+  }
+
+  async function handleDelete(id: number) {
+    await client.api.memos[":id"].$delete({ param: { id: String(id) } });
+    setMemos(memos.filter((m) => m.id !== id));
+  }
+
+  return (
+    <main className={styles.page}>
+      <h1>ひとことメモ</h1>
+      <form onSubmit={handleSubmit} className={styles.form}>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="いま思ったことを一言で"
+          maxLength={140}
+          aria-label="メモ"
+        />
+        <button type="submit" disabled={text.trim() === ""}>投稿</button>
+      </form>
+      {error && <p className={styles.error}>{error}</p>}
+      <p className={styles.count}>{text.length} / 140</p>
+
+      <ul className={styles.list}>
+        {memos.map((memo) => (
+          <li key={memo.id} className={styles.item}>
+            <span>{memo.text}</span>
+            <time>{new Date(memo.createdAt).toLocaleString("ja-JP")}</time>
+            <button onClick={() => handleDelete(memo.id)} aria-label={`「${memo.text}」を削除`}>削除</button>
+          </li>
+        ))}
+      </ul>
+      {memos.length === 0 && <p className={styles.empty}>まだメモはありません</p>}
+    </main>
+  );
+}
+```
+
+見た目は CSS Modules（「フロントエンド」の章）で整えます。
+
+```css
+/* src/App.module.css */
+.page { max-width: 560px; margin: 40px auto; padding: 0 16px; font-family: sans-serif; }
+.form { display: flex; gap: 8px; }
+.form input { flex: 1; padding: 8px 12px; font-size: 16px; }
+.error { color: #c62828; }
+.count { color: #666; font-size: 14px; text-align: right; }
+.list { list-style: none; padding: 0; }
+.item { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+        padding: 12px 0; border-bottom: 1px solid #ddd; }
+.item time { color: #888; font-size: 13px; }
+.empty { color: #888; text-align: center; }
+```
+
+`npm run dev` で表示された URL を開き、メモを投稿・削除してみましょう。
+
+<Hint title="開発者ツールでやり取りを見る">
+ブラウザの開発者ツールの「ネットワーク」タブ（「ブラウザとDOM」の章）を開いてから投稿すると、`POST /api/memos` のリクエストと、返ってきた JSON が見られます。
+画面で起きていることと、HTTP のやり取りを結びつけて確かめましょう。
+</Hint>
+
+### 型に助けてもらう
+
+試しに、`server/index.ts` の `text` を `body` に名前を変えてみましょう。保存した瞬間に、`src/App.tsx` の `memo.text` や `$post({ json: { text } })` に赤い波線が付くはずです。
+フロントとバックの食い違いを、実行する前に見つけられるのが、TypeScript で両方を書くことのいちばんの強みです。確かめたら、元に戻しておきましょう。
+
+## ステップ5：公開する
+
+画面をビルドして、Cloudflare Workers にデプロイします（「フロントとバックをつなぐ」の章）。
+
+```bash
+$ npx wrangler login     # 初回だけ。ブラウザで Cloudflare にログインする
+$ npm run build          # 画面と API をビルドする
+$ npx wrangler deploy
+Deployed my-memo
+  https://my-memo.sato.workers.dev
+```
+
+表示された URL をスマートフォンからも開いてみましょう。メモを投稿すると、同じ URL を開いたほかの端末からも見えるはずです（ただし、メモリに置いているので、しばらくすると消えることがあります）。
+
+Git で管理して GitHub に置いておくと（「Git / GitHub」の章）、あとで直したくなったときも安心です。
+
+```bash
+$ git init
+$ git add .
+$ git commit -m "ひとことメモアプリを作成"
+```
+
+## チェックリスト
+
+次のことができていれば完成です。
+
+- メモを投稿すると、一覧の先頭に表示される
+- 空のメモや 141 文字以上のメモは、画面でも API でも受け付けない
+- メモを削除できる
+- サーバーの型を変えると、画面のコードに型エラーが出る
+- Cloudflare Workers の URL で、ほかの端末からも開ける
+
+## 発展課題
+
+1. **「いいね」ボタン**：メモに `likes: number` を足し、`POST /api/memos/:id/like` で1つ増やす API と、ボタンを作る
+2. **データベースに保存する**：「データベースの基礎」「TypeScriptから使う」の章を学んだら、`memos` 配列を Cloudflare D1 のテーブルに置き換えて、再起動してもメモが消えないようにする
+3. **ログインした人だけ投稿できるようにする**：「認証」の章を学んだら、投稿と削除をログインした本人だけに制限する
+4. **XSS を確かめる**：メモに `<script>alert(1)</script>` と書いて投稿しても、文字として表示されるだけで実行されないことを確かめ、その理由を説明する（「セキュリティ」の章）
+
+## ふりかえり
+
+この演習で使った知識と、学んだ章の対応です。
+
+- 画面の部品と状態の管理（`useState`・`useEffect`）→「フロントエンド」
+- API のルーティングと入力のチェック（Hono・Zod）→「バックエンド」
+- 型を共有した API の呼び出しと公開（Hono RPC・Workers）→「フロントとバックをつなぐ」
+- 配列のイミュータブルな更新（`[memo, ...memos]`・`filter`）→ TypeScript編「値と参照」
+- `async` / `await` と Promise → TypeScript編「非同期処理」

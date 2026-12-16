@@ -1,0 +1,309 @@
+import figPipeline from '../figures/x35-pipeline.png';
+import figCompileInterpret from '../figures/x35-compile-interpret.png';
+
+## 処理系とは
+
+プログラミング言語で書いたプログラム（**ソースコード**）は、コンピュータから見ればただの**文字の並び**です。
+一方で CPU が実行できるのは、**機械語**（「コンピュータの仕組み」の章）だけです。
+
+この間を埋めるのが**処理系**です。処理系は、ソースコードを読み取って意味を解釈し、
+
+- その場で実行する（**インタプリタ**）
+- 別の言語（多くは機械語）に変換する（**コンパイラ**）
+
+のどちらか、または両方を行うソフトです。TypeScript の tsc、JavaScript のエンジン（V8 など）、Python、Rust のコンパイラ（rustc）……どれも処理系です。
+
+「言語」と「処理系」は別物です。言語は「この書き方はこういう意味」という**決まり**で、処理系はその決まりどおりに動く**ソフト**です。
+同じ JavaScript という言語に、Chrome の V8、Firefox の SpiderMonkey、Safari の JavaScriptCore という別々の処理系があるのはそのためです。
+
+## コンパイラとインタプリタ
+
+<Figure src={figCompileInterpret} alt="コンパイラとインタプリタの違い。コンパイラ方式（C、Rust、Go など）は、実行の前にソースコード全体を機械語のファイルに変換しておき、実行するときは機械語を CPU が直接実行する。インタプリタ方式は、処理系がソースコードを読みながらその場で実行する。JavaScript のエンジンは、まずバイトコードに変換してインタプリタで実行し、よく実行される部分だけをその場で機械語にコンパイルする（JIT コンパイル）" width={1140} height={416} />
+
+- **コンパイラ方式**（C、C++、Rust、Go）：実行の**前に**、全体を機械語に変換しておく。実行は速いが、変換に時間がかかり、OS や CPU ごとに変換し直す必要がある
+- **インタプリタ方式**（シェルスクリプト、昔の JavaScript）：処理系がソースを読みながら、**その場で**実行する。すぐに実行できるが、毎回解釈するので遅くなりやすい
+- **バイトコード + 仮想マシン**（Java、Python）：処理系専用の簡単な命令（**バイトコード**）に変換し、それを実行するプログラム（**仮想マシン**）で動かす。どの OS でも同じバイトコードが動く
+- **JIT コンパイル**（今の JavaScript、Java）：実行しながら、よく使われる部分だけを**その場で**機械語にする。すぐ動き始め、しかも速い。その分、処理系は複雑になる
+
+TypeScript の tsc のように、ある言語を**別の高級言語**（JavaScript）に変換するものは、**トランスパイラ**とも呼ばれます。
+
+<Note title="Rust のコンパイルに時間がかかる理由">
+「Tauri入門」の章で、最初のビルドに数分かかりました。Rust はコンパイラ方式で、実行する前にプログラム全体を、OS と CPU に合わせた機械語へ変換し、さらに速く動くように最適化しているからです。
+その代わり、できあがったアプリは処理系なしで、直接 CPU の上で速く動きます。
+</Note>
+
+## 処理系の中の段階
+
+コンパイラでもインタプリタでも、処理系の前半はほとんど同じ手順でソースコードを読み取ります。
+
+<Figure src={figPipeline} alt="処理系の中の段階。ソースコード 1 + 2 * x という文字の並びを、① 字句解析でトークンの列（数 1、記号 +、数 2、記号 *、名前 x）に区切り、② 構文解析で木の形（構文木）にし、③ 意味解析で名前や型を確かめる。そのあと、インタプリタなら ④ 木をたどって評価し、コンパイラなら ④ 命令の列（コード）を出力する。それぞれの段階で見つかるのが、構文エラー、型エラー、実行時エラー" width={1160} height={468} />
+
+1. **字句解析**：文字の並びを、意味のある最小単位（**トークン**）に区切る。`count+=12` なら `count`（名前）、`+=`（記号）、`12`（数）の3つ
+2. **構文解析**：トークンの列を、文法に従って**構文木**（**AST**、抽象構文木）という木の形に組み立てる。かっこの閉じ忘れなど、文法に合わないとここで**構文エラー**になる
+3. **意味解析**：名前がどの宣言を指しているか（スコープ）、型が合っているかを確かめる。TypeScript の**型エラー**はここで見つかる
+4. **評価・コード生成**：インタプリタなら木をたどって実際に計算する。コンパイラなら木から別の言語のコードを出力する。実行中に起きる問題が**実行時エラー**
+
+TypeScript編の「値と演算」の章で、式を木の形にして下の枝から計算する話をしました。あれが、まさに 2 と 4 の段階です。
+
+## 小さな処理系を作ってみる
+
+段階ごとの仕事を実感するために、四則演算とかっこが使える**電卓言語**の処理系を作ってみましょう。この章のコードは、すべてエディタで実行できます。
+
+### 字句解析：文字の並びをトークンに区切る
+
+1文字ずつ見ていき、数字が続く間は1つの数、記号なら1つの記号として区切ります。
+
+```ts
+type Token =
+  | { kind: "num"; value: number }
+  | { kind: "op"; value: "+" | "-" | "*" | "/" | "(" | ")" };
+
+function tokenize(source: string): Token[] {
+  const tokens: Token[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === " ") {
+      i++; // 空白は読み飛ばす
+    } else if (/[0-9]/.test(ch)) {
+      let digits = "";
+      while (i < source.length && /[0-9.]/.test(source[i])) digits += source[i++];
+      tokens.push({ kind: "num", value: Number(digits) });
+    } else if (ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "(" || ch === ")") {
+      tokens.push({ kind: "op", value: ch });
+      i++;
+    } else {
+      throw new Error(`字句エラー：${i} 文字目の「${ch}」は使えません`);
+    }
+  }
+  return tokens;
+}
+
+console.log(tokenize("12 + 3 * (4 - 1)"));
+```
+
+`12` が「1」と「2」に分かれず、1つの数になっていることを確かめましょう。`"12 + 3 ?"` のように使えない文字を入れると、この段階でエラーになります。
+
+### 構文解析と評価：木を作って、下から計算する
+
+次に、トークンの列から構文木を作ります。ここでは**再帰下降構文解析**という、文法の決まりをそのまま関数にする方法を使います。電卓言語の文法は次のとおりです。
+
+```text
+式   ＝ 項 （ ("+" か "-") 項 ）のくり返し        例：1 + 2 * 3 - 4
+項   ＝ 因子 （ ("*" か "/") 因子 ）のくり返し    例：2 * 3
+因子 ＝ 数 ／ "(" 式 ")"                           例：3 や (1 + 2)
+```
+
+「式は項の足し算」「項は因子のかけ算」と、`*` のほうが**内側**で定義されているのがポイントです。こう書くだけで、「かけ算が先」という優先順位が木の形に表れます。
+
+```ts
+type Token = { kind: "num"; value: number } | { kind: "op"; value: string };
+
+function tokenize(source: string): Token[] {
+  const tokens: Token[] = [];
+  for (const m of source.matchAll(/\s*(?:(\d+(?:\.\d+)?)|(.))/g)) {
+    if (m[1] !== undefined) tokens.push({ kind: "num", value: Number(m[1]) });
+    else if (m[2] !== undefined && "+-*/()".includes(m[2])) tokens.push({ kind: "op", value: m[2] });
+    else if (m[2] !== undefined) throw new Error(`字句エラー：「${m[2]}」は使えません`);
+  }
+  return tokens;
+}
+
+// 構文木（AST）の形
+type Node =
+  | { type: "num"; value: number }
+  | { type: "binary"; op: string; left: Node; right: Node };
+
+function parse(tokens: Token[]): Node {
+  let pos = 0;
+  const peek = (): Token | undefined => tokens[pos];
+
+  function expr(): Node {
+    let node = term();
+    while (peek()?.value === "+" || peek()?.value === "-") {
+      const op = String(tokens[pos++].value);
+      node = { type: "binary", op, left: node, right: term() };
+    }
+    return node;
+  }
+
+  function term(): Node {
+    let node = factor();
+    while (peek()?.value === "*" || peek()?.value === "/") {
+      const op = String(tokens[pos++].value);
+      node = { type: "binary", op, left: node, right: factor() };
+    }
+    return node;
+  }
+
+  function factor(): Node {
+    const t = tokens[pos++];
+    if (t?.kind === "num") return { type: "num", value: t.value };
+    if (t?.value === "(") {
+      const node = expr();
+      if (tokens[pos++]?.value !== ")") throw new Error("構文エラー：「)」が必要です");
+      return node;
+    }
+    throw new Error(`構文エラー：ここに数か「(」が必要です`);
+  }
+
+  const tree = expr();
+  if (pos < tokens.length) throw new Error("構文エラー：式のあとに余計なものがあります");
+  return tree;
+}
+
+// 評価：木を下の枝から計算する
+function evaluate(node: Node): number {
+  if (node.type === "num") return node.value;
+  const l = evaluate(node.left);
+  const r = evaluate(node.right);
+  switch (node.op) {
+    case "+": return l + r;
+    case "-": return l - r;
+    case "*": return l * r;
+    case "/":
+      if (r === 0) throw new Error("実行時エラー：0 で割ることはできません");
+      return l / r;
+    default: throw new Error(`知らない演算子：${node.op}`);
+  }
+}
+
+const source = "1 + 2 * (3 + 1)";
+const tree = parse(tokenize(source));
+console.log(JSON.stringify(tree, null, 2));
+console.log(source, "=", evaluate(tree));
+```
+
+出力された構文木を見ると、一番外側が `+` で、その右側の枝に `*` が入っています。TypeScript編の「値と演算」の章の木と同じ形です。
+`evaluate` は、左右の枝を**先に**評価してから自分の演算をするので、自然と「下の枝から」計算されます。
+
+`source` を書き換えて、次のことを試してみましょう。
+
+- `"(1 + 2"` → 構文解析の段階で**構文エラー**（計算は1回も行われない）
+- `"1 / (2 - 2)"` → 構文は正しいので木はできるが、評価の途中で**実行時エラー**
+- `"10 - 4 - 3"` → `(10 - 4) - 3 = 3` になる。`while` で左から順に木を伸ばしているので、左から計算される（左結合）
+
+<Quiz
+  q="電卓言語で 2 * 3 + 4 を構文解析すると、木の一番上（根）になる演算子はどれでしょう？"
+  choices={["+", "*", "どちらでもない"]}
+  answer={0}
+  explain="式は「項の足し算」なので、まず 2 * 3 が1つの項としてまとまり、それと 4 を + でつなぐ木になります。最後に計算されるものが根になります。"
+/>
+
+### コンパイラにする：木から命令の列を作る
+
+さっきの処理系は、木をたどってその場で計算する**インタプリタ**でした。今度は、木から**命令の列**を作る**コンパイラ**と、その命令を実行する小さな**仮想マシン**を作ってみます。
+
+仮想マシンは**スタック**（後から積んだものを先に取り出す、皿の山のような入れ物）を1つ持ち、次の命令だけを実行できるとします。
+
+- `push n`：数 n をスタックに積む
+- `add` / `sub` / `mul` / `div`：上の2つを取り出して計算し、結果を積む
+
+```ts
+type Node =
+  | { type: "num"; value: number }
+  | { type: "binary"; op: "+" | "-" | "*" | "/"; left: Node; right: Node };
+
+type Instr = { code: "push"; value: number } | { code: "add" | "sub" | "mul" | "div" };
+
+// コンパイラ：左の枝 → 右の枝 → 自分、の順に命令を並べる
+function compile(node: Node): Instr[] {
+  if (node.type === "num") return [{ code: "push", value: node.value }];
+  const opCode = { "+": "add", "-": "sub", "*": "mul", "/": "div" } as const;
+  return [...compile(node.left), ...compile(node.right), { code: opCode[node.op] }];
+}
+
+// 仮想マシン：命令を上から1つずつ実行する
+function run(program: Instr[]): number {
+  const stack: number[] = [];
+  for (const instr of program) {
+    if (instr.code === "push") {
+      stack.push(instr.value);
+    } else {
+      const r = stack.pop()!;
+      const l = stack.pop()!;
+      const result =
+        instr.code === "add" ? l + r : instr.code === "sub" ? l - r : instr.code === "mul" ? l * r : l / r;
+      stack.push(result);
+    }
+    console.log(instr.code.padEnd(4), "value" in instr ? String(instr.value).padEnd(3) : "   ", "スタック:", stack);
+  }
+  return stack[0];
+}
+
+// 1 + 2 * (3 + 1) の構文木（さっきの parse が作るものと同じ形）
+const tree: Node = {
+  type: "binary", op: "+",
+  left: { type: "num", value: 1 },
+  right: {
+    type: "binary", op: "*",
+    left: { type: "num", value: 2 },
+    right: { type: "binary", op: "+", left: { type: "num", value: 3 }, right: { type: "num", value: 1 } },
+  },
+};
+
+const program = compile(tree);
+console.log(program.map((i) => ("value" in i ? `${i.code} ${i.value}` : i.code)).join("\n"));
+console.log("結果:", run(program));
+```
+
+コンパイルが終わった命令の列には、もうかっこも優先順位もありません。仮想マシンは何も考えずに、上から順に実行するだけです。
+**「読み取って考える」仕事を実行の前に済ませておく**——これがコンパイラの考え方です。
+
+Java や Python の処理系は、まさにこのような**バイトコード**（仮想マシン用の命令）にコンパイルしてから実行しています。JavaScript のエンジン V8 も、最初にバイトコードを作ります（「JavaScriptエンジンとランタイム」の章）。
+本物のコンパイラ（C や Rust）は、命令の列を CPU の機械語で出力します。機械語の命令も、「レジスタに読み込む」「足す」「書き出す」といった、ここで作った命令と同じくらい単純なものです（「コンピュータの仕組み」の章）。
+
+## TypeScript の処理系の中身
+
+ここまでの知識で、tsc が何をしているかを説明できます。tsc の中は、大きく次の部品に分かれています。
+
+1. **スキャナー**（字句解析）：ソースコードをトークンに区切る
+2. **パーサー**（構文解析）：構文木を作る。型注釈（`: number`）も木の一部になる
+3. **バインダー**：名前と宣言を結びつけ、スコープ（どこからどの変数が見えるか）を決める
+4. **チェッカー**（意味解析）：型を推論し、型が合っているかを確かめる。**型エラーはここで見つかる**
+5. **エミッター**（コード生成）：構文木から**型の部分を取り除いて**、JavaScript を出力する
+
+```ts
+// TypeScript（入力）
+type User = { name: string; age: number };
+
+function greet(user: User): string {
+  return `${user.name}さん（${user.age}歳）`;
+}
+
+console.log(greet({ name: "佐藤", age: 20 }));
+```
+
+```js
+// JavaScript（tsc の出力）
+function greet(user) {
+    return `${user.name}さん（${user.age}歳）`;
+}
+console.log(greet({ name: "佐藤", age: 20 }));
+```
+
+`type User` も `: User` も `: string` も、出力にはまったく残っていません。型は**チェッカーが使うためだけの情報**で、実行される JavaScript には存在しないのです（これを**型消去**といいます）。
+ここから、TypeScript編で学んだいくつかのことが説明できます。
+
+- 実行中に「この値は `User` 型か？」を調べることはできない。調べられるのは `typeof` や `in` のような、**JavaScript に残る**手がかりだけ（「型の絞り込み」の章）
+- `as` で型を言い張っても、実行時には何のチェックも行われない（「型の抜け穴と道具」の章）
+- 外から届いた JSON の形は、実行時に Zod などで確かめる必要がある（「バックエンド」の章）
+
+<Note title="型チェックをしない変換もある">
+Vite（の中の esbuild）や、`node main.ts` での直接実行は、スキャナー・パーサー・エミッターに相当する仕事だけを高速に行い、**チェッカーを動かしません**。型を取り除くだけなら、型が正しいかを調べなくてもできるからです。
+そのため、開発サーバーが動いていても型エラーが残っていることがあります。`npx tsc --noEmit` や、この教材のエディタのように型チェックを別に行うことが大切です（「コマンドライン」の章）。
+</Note>
+
+<Quiz
+  q="TypeScript の型エラーは、処理系のどの段階で見つかるでしょう？"
+  choices={["意味解析（チェッカー）", "JavaScript を実行しているとき", "字句解析（スキャナー）"]}
+  answer={0}
+  explain="型エラーは、構文木ができたあと、チェッカーが型を確かめる段階で見つかります。実行はしていないので、静的なチェックです。"
+/>
+
+<Quiz
+  q="TypeScript の型注釈は、実行される JavaScript ではどうなるでしょう？"
+  choices={["取り除かれて残らない", "実行時に型をチェックするコードになる", "コメントとして残る"]}
+  answer={0}
+  explain="tsc のエミッターは型の部分を取り除いて JavaScript を出力します（型消去）。型は実行時には存在しません。"
+/>

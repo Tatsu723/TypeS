@@ -58,9 +58,9 @@ export function collectPages(source: string): Page[] {
   ];
   const pages: Page[] = [];
   for (const { edition, prefix, label, text } of parts) {
-    for (const m of text.matchAll(/\[(\d+), '([^']*)', '([^']*)'\]/g)) {
-      const [, num, title, goal] = m;
-      const id = `${prefix}${num.padStart(2, '0')}`;
+    for (const m of text.matchAll(/\[(\d+), '([^']*)', '([^']*)'(?:, '([^']*)')?\]/g)) {
+      const [, num, title, goal, fixedId] = m;
+      const id = fixedId ?? `${prefix}${num.padStart(2, '0')}`;
       const description =
         edition === 'ts'
           ? `${goal}TypeScript を、ブラウザだけで書きながら学べる無料の教材「TSugite」の「${title}」の章です。`

@@ -1,0 +1,293 @@
+## この演習で作るもの
+
+「Tauri入門」「Rust入門（Tauriに必要な範囲）」「Tauriでモバイルへ」の章で学んだことを組み合わせて、パソコンで動く**メモ帳**アプリを作り、インストーラーまで作ります。
+
+- テキストを書ける大きな入力欄
+- **開く**：ファイル選択ダイアログで `.txt` / `.md` ファイルを選んで読み込む
+- **保存**／**名前を付けて保存**：書いた内容をファイルに保存する
+- 文字数・行数を、**Rust のコマンド**で数えて表示する
+- 保存していない変更があると、ウィンドウのタイトルに「●」を付ける
+- `Ctrl + S`（macOS は `⌘ + S`）で保存する
+
+Web アプリの「ひとことメモ」（「演習：簡単なWebアプリを作る」の章）とは違い、データは**自分のパソコンのファイル**に保存します。ネットワークにつながっていなくても動き、ブラウザでは自由にできない「好きな場所のファイルを読み書きする」ことができるのが、ネイティブアプリの強みです。
+
+```text
+画面（React + TypeScript、WebView の中）            裏側（Rust）・OS
+  [開く] を押す
+    └─ open()（dialog プラグイン）──────────────→  OS のファイル選択ダイアログ
+    ┌─ 選ばれたファイルのパス ←──────────────────
+    └─ readTextFile(パス)（fs プラグイン）───────→  ファイルを読む
+  入力欄に表示。書くたびに
+    └─ invoke("text_stats", { text }) ──────────→  #[tauri::command] で数える
+    ┌─ { lines, chars } ←───────────────────────
+```
+
+## ステップ1：プロジェクトを作る
+
+```bash
+$ npm create tauri-app@latest
+? Project name › memo-pad
+? Choose which language to use for your frontend › TypeScript / JavaScript
+? Choose your package manager › npm
+? Choose your UI template › React
+? Choose your UI flavor › TypeScript
+$ cd memo-pad
+$ npm install
+$ npm run tauri dev
+```
+
+テンプレートのアプリのウィンドウが開いたら準備完了です。ファイルを保存すると画面はすぐに更新され、Rust のファイルを保存すると自動で再コンパイルされます。
+
+まず、`src-tauri/tauri.conf.json` でアプリの名前とウィンドウを設定します。
+
+```json
+{
+  "productName": "Memo Pad",
+  "identifier": "com.sato.memopad",
+  "app": {
+    "windows": [{ "title": "Memo Pad", "width": 800, "height": 600 }]
+  }
+}
+```
+
+（ほかの項目はテンプレートのまま残し、この部分だけを書き換えます。`identifier` は世界で重ならない名前にする決まりなので、自分の名前などを入れましょう。）
+
+## ステップ2：Rust のコマンドで文字数を数える
+
+`src-tauri/src/lib.rs` に、文字数と行数を数えるコマンドを書きます（「Rust入門（Tauriに必要な範囲）」の章）。テンプレートの `greet` は消して構いません。
+
+```rust
+// src-tauri/src/lib.rs
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct TextStats {
+    lines: usize,
+    chars: usize,
+}
+
+#[tauri::command]
+fn text_stats(text: &str) -> TextStats {
+    TextStats {
+        lines: if text.is_empty() { 0 } else { text.lines().count() },
+        chars: text.chars().count(), // 日本語も1文字ずつ数える
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![text_stats])
+        .run(tauri::generate_context!())
+        .expect("アプリの起動に失敗しました");
+}
+```
+
+`text.len()` ではなく `text.chars().count()` を使っているのは、`len()` が**バイト数**を返すからです。UTF-8 では、ひらがなや漢字は1文字が3バイトになります（「コンピュータの仕組み」の章の文字コード）。
+
+<Note title="ここで Rust を使う理由">
+文字数を数えるだけなら TypeScript でもできます。この演習では、「画面から `invoke` で Rust を呼び、結果を受け取る」流れを練習するために Rust で書いています。
+実際のアプリでは、大きなファイルの処理や重い計算、OS の機能を直接使う処理を Rust に任せます。
+</Note>
+
+## ステップ3：ファイルを開く・保存するプラグインを入れる
+
+ファイルの読み書きには、公式のプラグインを使います（「Tauri入門」の章）。
+
+```bash
+$ npm run tauri add dialog
+$ npm run tauri add fs
+```
+
+次に、画面から使ってよい機能を `src-tauri/capabilities/default.json` で許可します。必要なものだけを並べるのがポイントです。
+
+```json
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "メインウィンドウで使う機能",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "dialog:default",
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file"
+  ]
+}
+```
+
+- `dialog:default`：ファイルを開く・保存するダイアログを出す
+- `fs:allow-read-text-file` / `fs:allow-write-text-file`：テキストファイルの読み書き
+- `core:window:allow-set-title`：ウィンドウのタイトルを変える
+
+ダイアログでユーザーが選んだファイルは、自動で「読み書きしてよい場所」に加えられます。だから、パソコンの中の**すべてのファイル**を読み書きする許可を与えなくても、ユーザーが選んだファイルだけを扱えます。
+
+<Warning title="許可の名前はバージョンで変わることがある">
+許可（permission）の名前や、プラグインの細かい動きは、Tauri のバージョンによって変わることがあります。
+エラーで「not allowed」と表示されたら、Tauri の公式ドキュメントの各プラグインの「Permissions」の項目で、今の名前を確かめましょう。
+</Warning>
+
+## ステップ4：画面を作る
+
+`src/App.tsx` を書き換えます。
+
+```tsx
+// src/App.tsx
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import "./App.css";
+
+type TextStats = { lines: number; chars: number };
+const filters = [{ name: "テキスト", extensions: ["txt", "md"] }];
+
+export default function App() {
+  const [text, setText] = useState("");
+  const [savedText, setSavedText] = useState(""); // 最後に保存（または読み込み）した内容
+  const [path, setPath] = useState<string | null>(null);
+  const [stats, setStats] = useState<TextStats>({ lines: 0, chars: 0 });
+  const [message, setMessage] = useState("");
+
+  const dirty = text !== savedText; // 保存していない変更があるか
+  const fileName = path ? path.split(/[\\/]/).pop() : "無題";
+
+  // 書くたびに Rust で数える
+  useEffect(() => {
+    invoke<TextStats>("text_stats", { text }).then(setStats);
+  }, [text]);
+
+  // ウィンドウのタイトルに、ファイル名と未保存の印を出す
+  useEffect(() => {
+    getCurrentWindow().setTitle(`${dirty ? "● " : ""}${fileName} - Memo Pad`);
+  }, [dirty, fileName]);
+
+  async function handleOpen() {
+    const selected = await open({ multiple: false, filters });
+    if (!selected) return; // キャンセルされた
+    const content = await readTextFile(selected);
+    setText(content);
+    setSavedText(content);
+    setPath(selected);
+    setMessage(`${selected} を開きました`);
+  }
+
+  async function handleSave(saveAs = false) {
+    let target = path;
+    if (!target || saveAs) {
+      target = await save({ filters, defaultPath: "memo.txt" });
+      if (!target) return;
+    }
+    try {
+      await writeTextFile(target, text);
+      setPath(target);
+      setSavedText(text);
+      setMessage("保存しました");
+    } catch (e) {
+      setMessage(`保存できませんでした：${String(e)}`);
+    }
+  }
+
+  // Ctrl + S（macOS は ⌘ + S）で保存する
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+        e.preventDefault();
+        handleSave(e.shiftKey); // Shift も押していたら「名前を付けて保存」
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown); // 片付け
+  });
+
+  return (
+    <main className="app">
+      <div className="toolbar">
+        <button onClick={handleOpen}>開く</button>
+        <button onClick={() => handleSave()}>保存</button>
+        <button onClick={() => handleSave(true)}>名前を付けて保存</button>
+        <span className="message">{message}</span>
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="ここにメモを書きます"
+        aria-label="メモの本文"
+      />
+      <div className="status">
+        {fileName}{dirty ? "（未保存）" : ""} ／ {stats.lines} 行 ／ {stats.chars} 文字
+      </div>
+    </main>
+  );
+}
+```
+
+```css
+/* src/App.css（テンプレートの中身と置き換える） */
+html, body, #root { height: 100%; margin: 0; }
+.app { display: flex; flex-direction: column; height: 100%; font-family: sans-serif; }
+.toolbar { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid #ddd; }
+.message { color: #666; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+textarea { flex: 1; border: none; padding: 16px; font-size: 16px; line-height: 1.7; resize: none; outline: none; }
+.status { padding: 6px 12px; font-size: 13px; color: #555; background: #f5f5f5; border-top: 1px solid #ddd; }
+```
+
+ポイントを確かめておきましょう。
+
+- `open()` と `save()` は、ユーザーがキャンセルすると `null` を返します。TypeScript の型も `string | null` なので、`if (!selected) return;` で絞り込んでから使います（TypeScript編の「null と undefined」の章）
+- `writeTextFile` は、ディスクがいっぱい・権限がないなどで失敗することがあるので、`try` / `catch` で受け止めて画面に知らせます（TypeScript編の「エラー処理」の章）
+- キーボードのイベントは、`useEffect` の**片付け関数**で必ず外します。外し忘れると、画面が描き直されるたびにイベントが重なって登録され、1回の `Ctrl + S` で何回も保存が走ってしまいます
+
+`npm run tauri dev` で動かし、書く → 保存 → アプリを閉じる → もう一度開いて「開く」で読み込む、という流れを試しましょう。保存したファイルを、メモ帳やテキストエディットなど、ほかのアプリで開けることも確かめてみてください。
+
+## ステップ5：アイコンを付けてインストーラーを作る
+
+1024 × 1024 ピクセルほどの正方形の PNG 画像（`app-icon.png`）を用意して、各 OS 向けのアイコンを一度に作ります。
+
+```bash
+$ npm run tauri icon ./app-icon.png
+```
+
+`src-tauri/icons/` に、Windows・macOS・Linux・スマートフォン用のアイコンが作られます。準備ができたら、ビルドします。
+
+```bash
+$ npm run tauri build
+```
+
+`src-tauri/target/release/bundle/` の中に、今使っている OS 向けのインストーラーができます（macOS は `.dmg`、Windows は `.msi` や `.exe`、Linux は `.deb` や `.AppImage`）。
+インストールして、ドックやスタートメニューから「Memo Pad」を起動できることを確かめましょう。
+
+<Note title="ほかの人に配るとき">
+自分で作ったインストーラーをほかの人のパソコンで開くと、「開発元を確認できません」のような警告が出ることがあります。
+広く配るときは、OS ごとの**コード署名**（アプリに作者の証明を付ける手続き）が必要になります。手順は Tauri の公式ドキュメントの「Distribute」の項目にまとまっています。
+</Note>
+
+## チェックリスト
+
+次のことができていれば完成です。
+
+- ファイルを開いて、編集して、保存できる
+- 保存していない変更があると、タイトルに「●」が付き、保存すると消える
+- 日本語を入力しても、文字数が正しく数えられる
+- ダイアログでキャンセルしても、エラーにならない
+- `Ctrl + S`（`⌘ + S`）を1回押すと、1回だけ保存される
+- インストーラーからアプリをインストールして起動できる
+
+## 発展課題
+
+1. **閉じる前に確認する**：保存していない変更があるときにウィンドウを閉じようとしたら、「保存しますか？」と確認する（`getCurrentWindow().onCloseRequested` と、dialog プラグインの `ask` を使う）
+2. **最近開いたファイル**：store プラグイン（`npm run tauri add store`）で、最近開いたファイルのパスを5件まで覚えておき、メニューから開けるようにする
+3. **Markdown のプレビュー**：`.md` ファイルのときは、画面の右半分に見た目を表示する。HTML に変換したものを表示するときは、XSS（「セキュリティ」の章）に注意する
+4. **スマートフォンで動かす**：「Tauriでモバイルへ」の章の手順で、Android か iOS で動かしてみる。ファイルの扱いはスマートフォンでは OS の決まりが違うので、どこが動いてどこが動かないかを調べる
+
+## ふりかえり
+
+この演習で使った知識と、学んだ章の対応です。
+
+- WebView の画面と、`invoke` での Rust の呼び出し → 「Tauri入門」
+- `#[tauri::command]` と `#[derive(Serialize)]` → 「Rust入門（Tauriに必要な範囲）」
+- プラグインと capabilities による許可 → 「Tauri入門」
+- `string | null` の絞り込みと `try` / `catch` → TypeScript編「null と undefined」「エラー処理」
+- 文字数とバイト数の違い（UTF-8）→ 「コンピュータの仕組み」
