@@ -38,6 +38,23 @@ export const TsPoint = ({ title = 'TypeScriptならではのポイント', child
   </Callout>
 );
 
+/** 演習章で、答えを見る前に自分で書いたり予想したりしてほしい箇所 */
+export const Think = ({ title = '自分で考えよう', children }: CalloutProps) => (
+  <Callout kind="think" title={title}>
+    {children}
+  </Callout>
+);
+
+/** 開くまで中身が見えない枠。演習のヒントや解答例を、考えてから見られるようにする */
+export function Answer({ title = '解答例を見る', children }: CalloutProps) {
+  return (
+    <details className="answer">
+      <summary>{title}</summary>
+      <div className="answer-body">{children}</div>
+    </details>
+  );
+}
+
 /* ---------- エラーメッセージの表示（動かないコードとエラーを並べる） ---------- */
 
 export function ErrorMessage({ children }: { children: ReactNode }) {
@@ -216,6 +233,8 @@ export const mdxComponents: MDXComponents = {
   Note,
   Warning,
   TsPoint,
+  Think,
+  Answer,
   ErrorMessage,
   Quiz,
   EvalSteps,
