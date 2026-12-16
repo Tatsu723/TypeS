@@ -1228,6 +1228,39 @@ pre {
 .callout.tspoint .callout-title {
   color: var(--c-info-text);
 }
+.callout.think {
+  background: var(--c-ok-soft);
+}
+.callout.think .callout-title {
+  color: var(--c-ok-text);
+}
+.answer {
+  margin: 16px 0 24px;
+  border: 1px solid var(--c-separator);
+  border-radius: var(--radius);
+  background: var(--c-bg);
+}
+.answer > summary {
+  cursor: pointer;
+  padding: 10px 16px;
+  font-weight: 600;
+  color: var(--c-primary-text);
+  list-style-position: inside;
+}
+.answer > summary:hover {
+  background: var(--c-hover);
+  border-radius: var(--radius);
+}
+.answer[open] > summary {
+  border-bottom: 1px solid var(--c-separator);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.answer-body {
+  padding: 4px 16px 12px;
+}
+.answer-body > :last-child {
+  margin-bottom: 0;
+}
 .callout-body > :first-child {
   margin-top: 4px;
 }

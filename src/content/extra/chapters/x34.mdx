@@ -28,6 +28,12 @@ Web アプリの「ひとことメモ」（「演習：簡単なWebアプリを�
     ┌─ { lines, chars } ←───────────────────────
 ```
 
+<Hint title="この演習の進め方">
+プロジェクトの準備や設定ファイルのような決まった書き方は、そのまま書き写して構いません。
+アプリの中心になる部分には、ところどころ「**自分で考えよう**」の枠があり、コードが空欄（`TODO`）になっています。
+まずは前の章を見返しながら自分で書いて動かし、詰まったら「ヒントを見る」、動いたら「解答例を見る」で比べましょう。書き方が解答例と違っていても、チェックリストを満たしていれば正解です。
+</Hint>
+
 ## ステップ1：プロジェクトを作る
 
 ```bash
@@ -74,10 +80,7 @@ struct TextStats {
 
 #[tauri::command]
 fn text_stats(text: &str) -> TextStats {
-    TextStats {
-        lines: if text.is_empty() { 0 } else { text.lines().count() },
-        chars: text.chars().count(), // 日本語も1文字ずつ数える
-    }
+    // TODO：text の行数と文字数を数えて、TextStats を返す
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -89,7 +92,36 @@ pub fn run() {
 }
 ```
 
-`text.len()` ではなく `text.chars().count()` を使っているのは、`len()` が**バイト数**を返すからです。UTF-8 では、ひらがなや漢字は1文字が3バイトになります（「コンピュータの仕組み」の章の文字コード）。
+<Think>
+`text_stats` の中身を書きましょう。
+
+- `lines`：行数。ただし、何も書いていない（空の）ときは `0` 行にする
+- `chars`：文字数。「あいう」なら `3` になるようにする
+
+Rust の文字列には、長さを調べる方法として `text.len()` と `text.chars().count()` があります。
+`"あいう"` を渡したとき、それぞれいくつになると思いますか？ 予想してから、両方を試して比べてみましょう。
+</Think>
+
+<Answer title="ヒントを見る">
+- 行ごとに分ける `text.lines()` に、数を数える `.count()` をつなげると、行数になります
+- Rust の `if` は式なので、`if 条件 { 0 } else { ... }` の結果をそのまま値として使えます
+- 構造体は `TextStats { lines: ..., chars: ... }` の形で作ります。最後の式に `;` を付けなければ、それが関数の戻り値になります
+</Answer>
+
+<Answer>
+```rust
+#[tauri::command]
+fn text_stats(text: &str) -> TextStats {
+    TextStats {
+        lines: if text.is_empty() { 0 } else { text.lines().count() },
+        chars: text.chars().count(), // 日本語も1文字ずつ数える
+    }
+}
+```
+
+`"あいう"` を渡すと、`text.len()` は `9`、`text.chars().count()` は `3` になります。
+`len()` は**バイト数**を返すからです。UTF-8 では、ひらがなや漢字は1文字が3バイトになります（「コンピュータの仕組み」の章の文字コード）。画面に表示する「文字数」には、`chars().count()` を使います。
+</Answer>
 
 <Note title="ここで Rust を使う理由">
 文字数を数えるだけなら TypeScript でもできます。この演習では、「画面から `invoke` で Rust を呼び、結果を受け取る」流れを練習するために Rust で書いています。
@@ -105,7 +137,7 @@ $ npm run tauri add dialog
 $ npm run tauri add fs
 ```
 
-次に、画面から使ってよい機能を `src-tauri/capabilities/default.json` で許可します。必要なものだけを並べるのがポイントです。
+次に、画面から使ってよい機能を `src-tauri/capabilities/default.json` で許可します（「Tauri入門」の章）。
 
 ```json
 {
@@ -114,18 +146,38 @@ $ npm run tauri add fs
   "description": "メインウィンドウで使う機能",
   "windows": ["main"],
   "permissions": [
+    "core:default"
+  ]
+}
+```
+
+<Think>
+このアプリが画面から使う機能は、「ファイルを開く・保存するダイアログを出す」「テキストファイルを読む」「テキストファイルに書く」「ウィンドウのタイトルを変える」の4つです。
+次の候補から、**必要なものだけ**を選んで `permissions` に足しましょう。いらないものまで許可しないことが大切です。
+
+- `dialog:default`：ファイルを開く・保存するダイアログ、確認のメッセージなどを出す
+- `fs:allow-read-text-file`：テキストファイルを読む
+- `fs:allow-write-text-file`：テキストファイルに書く
+- `fs:allow-remove`：ファイルやフォルダを削除する
+- `fs:allow-read-dir`：フォルダの中の一覧を読む
+- `core:window:allow-set-title`：ウィンドウのタイトルを変える
+- `core:window:allow-close`：ウィンドウを閉じる
+</Think>
+
+<Answer>
+```json
+  "permissions": [
     "core:default",
     "core:window:allow-set-title",
     "dialog:default",
     "fs:allow-read-text-file",
     "fs:allow-write-text-file"
   ]
-}
 ```
 
-- `dialog:default`：ファイルを開く・保存するダイアログを出す
-- `fs:allow-read-text-file` / `fs:allow-write-text-file`：テキストファイルの読み書き
-- `core:window:allow-set-title`：ウィンドウのタイトルを変える
+`fs:allow-remove` や `fs:allow-read-dir` は、このアプリでは使わないので許可しません。
+万が一、画面に XSS（「セキュリティ」の章）があって悪いスクリプトが動いても、許可していない機能（ファイルの削除など）は使えないので、被害を小さくできます。
+</Answer>
 
 ダイアログでユーザーが選んだファイルは、自動で「読み書きしてよい場所」に加えられます。だから、パソコンの中の**すべてのファイル**を読み書きする許可を与えなくても、ユーザーが選んだファイルだけを扱えます。
 
@@ -181,19 +233,7 @@ export default function App() {
   }
 
   async function handleSave(saveAs = false) {
-    let target = path;
-    if (!target || saveAs) {
-      target = await save({ filters, defaultPath: "memo.txt" });
-      if (!target) return;
-    }
-    try {
-      await writeTextFile(target, text);
-      setPath(target);
-      setSavedText(text);
-      setMessage("保存しました");
-    } catch (e) {
-      setMessage(`保存できませんでした：${String(e)}`);
-    }
+    // TODO：保存する（saveAs が true のときは「名前を付けて保存」）
   }
 
   // Ctrl + S（macOS は ⌘ + S）で保存する
@@ -240,11 +280,61 @@ textarea { flex: 1; border: none; padding: 16px; font-size: 16px; line-height: 1
 .status { padding: 6px 12px; font-size: 13px; color: #555; background: #f5f5f5; border-top: 1px solid #ddd; }
 ```
 
+<Think>
+`handleSave` を書きましょう。`handleOpen` が手本になります。次のように動けば完成です。
+
+- **保存**：一度開いた（または保存した）ファイルがあれば、そのファイルに上書きする。まだファイルがなければ、保存先を選ぶダイアログを出す
+- **名前を付けて保存**（`saveAs` が `true`）：いつも保存先を選ぶダイアログを出す
+- ダイアログでキャンセルされたら、何もしない
+- 保存できたら、タイトルの「●」が消える。保存に失敗したら、画面にメッセージを出す
+</Think>
+
+<Answer title="ヒントを見る">
+- 保存先を選ぶダイアログは、`open` の代わりに dialog プラグインの `save({ filters, defaultPath: "memo.txt" })` です。選ばれたパス（`string`）か、キャンセルなら `null` が返ります
+- 書き込みは fs プラグインの `writeTextFile(パス, 中身)` です
+- 「●」は `text !== savedText` のときに付きます。保存できたら、何を更新すればよいでしょうか
+- 書き込みは失敗することがあります。TypeScript編の「エラー処理」の章の `try` / `catch` で受け止めましょう
+</Answer>
+
+<Answer>
+```tsx
+  async function handleSave(saveAs = false) {
+    let target = path;
+    if (!target || saveAs) {
+      target = await save({ filters, defaultPath: "memo.txt" });
+      if (!target) return; // キャンセルされた
+    }
+    try {
+      await writeTextFile(target, text);
+      setPath(target);
+      setSavedText(text); // 保存した内容と同じになるので「●」が消える
+      setMessage("保存しました");
+    } catch (e) {
+      setMessage(`保存できませんでした：${String(e)}`);
+    }
+  }
+```
+</Answer>
+
 ポイントを確かめておきましょう。
 
 - `open()` と `save()` は、ユーザーがキャンセルすると `null` を返します。TypeScript の型も `string | null` なので、`if (!selected) return;` で絞り込んでから使います（TypeScript編の「null と undefined」の章）
 - `writeTextFile` は、ディスクがいっぱい・権限がないなどで失敗することがあるので、`try` / `catch` で受け止めて画面に知らせます（TypeScript編の「エラー処理」の章）
-- キーボードのイベントは、`useEffect` の**片付け関数**で必ず外します。外し忘れると、画面が描き直されるたびにイベントが重なって登録され、1回の `Ctrl + S` で何回も保存が走ってしまいます
+- キーボードのイベントは、`useEffect` の**片付け関数**で外しています
+
+<Think title="考えてみよう：片付け関数を消すと？">
+`Ctrl + S` の `useEffect` から、`return () => window.removeEventListener("keydown", onKeyDown);` の行を消すと、どうなるでしょうか。
+予想してから、行を消して、何文字か入力したあとに `Ctrl + S` を1回押してみましょう（ヒント：`handleSave` の始めに `console.log("保存")` を足し、開発者ツールのコンソールで回数を数えるとわかりやすくなります。Tauri の画面でも、右クリックの「検証」で開発者ツールを開けます）。
+</Think>
+
+<Answer title="答え合わせ">
+1回押しただけで、**何回も保存が走ります**。
+
+この `useEffect` には依存配列がないので、画面が描き直されるたびに（1文字入力するたびに）実行され、`keydown` のイベントを登録します。
+片付け関数がないと、前に登録したものが外されずに残り続けるので、入力した文字の数だけイベントが重なっていきます。
+片付け関数で毎回前のものを外すから、いつも最新の `text` と `path` を使う1つだけが登録された状態に保てます。
+（「JavaScriptエンジンとランタイム」の章のメモリリークも、同じ原因で起きます。）
+</Answer>
 
 `npm run tauri dev` で動かし、書く → 保存 → アプリを閉じる → もう一度開いて「開く」で読み込む、という流れを試しましょう。保存したファイルを、メモ帳やテキストエディットなど、ほかのアプリで開けることも確かめてみてください。
 
@@ -287,6 +377,15 @@ $ npm run tauri build
 2. **最近開いたファイル**：store プラグイン（`npm run tauri add store`）で、最近開いたファイルのパスを5件まで覚えておき、メニューから開けるようにする
 3. **Markdown のプレビュー**：`.md` ファイルのときは、画面の右半分に見た目を表示する。HTML に変換したものを表示するときは、XSS（「セキュリティ」の章）に注意する
 4. **スマートフォンで動かす**：「Tauriでモバイルへ」の章の手順で、Android か iOS で動かしてみる。ファイルの扱いはスマートフォンでは OS の決まりが違うので、どこが動いてどこが動かないかを調べる
+
+発展課題には解答例を付けていません。考える手がかりだけを置いておきます。
+
+<Answer title="1 のヒント">
+- `getCurrentWindow().onCloseRequested((event) => { ... })` で、閉じようとしたときに呼ばれる関数を登録できます。`event.preventDefault()` を呼ぶと、閉じるのを止められます
+- `ask("保存されていない変更があります。閉じますか？")` は、はい／いいえを選ぶダイアログを出し、`Promise<boolean>` を返します
+- 「保存していない変更があるか」は、もう `dirty` という変数で計算してあります
+- `onCloseRequested` は登録を解除する関数を Promise で返すので、`useEffect` の片付けで解除しましょう
+</Answer>
 
 ## ふりかえり
 

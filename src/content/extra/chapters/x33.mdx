@@ -30,6 +30,17 @@ import figPreview from '../figures/x33-preview.png';
 データを消えないように保存する方法は、このあとの「データベースの基礎」「TypeScriptから使う」の章で学びます。発展課題で置き換えてみましょう。
 </Note>
 
+<Hint title="この演習の進め方">
+準備のための決まった書き方（設定ファイルなど）は、そのまま書き写して構いません。
+一方で、アプリの中心になる部分には、ところどころ「**自分で考えよう**」の枠があり、コードが空欄（`TODO`）になっています。
+
+1. まずは、これまでの章を見返しながら自分で書いて、動かしてみる
+2. 詰まったら「ヒントを見る」を開く
+3. 動いたら（または、どうしてもわからなければ）「解答例を見る」で自分のコードと比べる
+
+自分の書き方が解答例と違っていても、チェックリストを満たしていれば正解です。
+</Hint>
+
 ## ステップ1：プロジェクトを用意する
 
 Vite の React + TypeScript のテンプレートから始めて、Hono と Zod、Cloudflare Workers の道具を追加します。
@@ -92,7 +103,7 @@ my-memo/
 
 ## ステップ2：API を作る
 
-`server/index.ts` を作り、メモの一覧・追加・削除の3つの API を作ります。
+`server/index.ts` を作り、メモの一覧・追加・削除の3つの API を作ります。一覧と追加は、次のとおりです。
 
 ```tsx
 // server/index.ts
@@ -117,16 +128,40 @@ const app = new Hono()
       memos = [memo, ...memos]; // 新しいものを先頭に（「値と参照」の章のイミュータブルな更新）
       return c.json(memo, 201);
     },
-  )
+  );
+  // TODO：ここに .delete(...) をつなげて、削除の API を作る
+
+export type AppType = typeof app;
+export default app;
+```
+
+<Think>
+`DELETE /api/memos/:id` で、指定した `id` のメモを削除する API を作りましょう。満たしてほしい条件は次のとおりです。
+
+- URL の `:id` の部分を、**数として** Zod でチェックする（`/api/memos/abc` のような URL は受け付けない）
+- `memos` を直接書き換えず、指定した `id` **以外**のメモだけを残した新しい配列にする
+- 削除できたら `{ ok: true }` を返す
+- `.post(...)` のうしろの `;` を消して、メソッドチェーンでつなげる（`AppType` に削除の API の型も入るように）
+</Think>
+
+<Answer title="ヒントを見る">
+- URL の一部をチェックするには、`zValidator("json", ...)` の代わりに `zValidator("param", ...)` を使います
+- URL の一部は、いつも**文字列**で届きます。`z.coerce.number()` は、文字列を数に変換してからチェックします
+- 「指定した `id` 以外を残す」は、TypeScript編の「配列メソッドとコールバック」の章の `filter` です
+</Answer>
+
+<Answer>
+```tsx
   .delete("/api/memos/:id", zValidator("param", z.object({ id: z.coerce.number() })), (c) => {
     const { id } = c.req.valid("param");
     memos = memos.filter((m) => m.id !== id);
     return c.json({ ok: true });
   });
-
-export type AppType = typeof app;
-export default app;
 ```
+
+`.post(...)` の最後の `;` を消して、この `.delete(...)` をつなげます。
+存在しない `id` を指定したときは、何も消さずに `{ ok: true }` を返します。「見つからなければ `404` を返す」ようにするのも、よい改良です（`c.json({ error: "not found" }, 404)`）。
+</Answer>
 
 ルートを `.get(...).post(...).delete(...)` とつなげて書き、その型を `AppType` として export しているのがポイントです（「フロントとバックをつなぐ」の章の Hono RPC）。
 
@@ -142,12 +177,29 @@ $ curl -X POST http://localhost:5173/api/memos \
 $ curl http://localhost:5173/api/memos
 [{"id":1,"text":"牛乳を買う","createdAt":"2026-12-16T03:00:00.000Z"}]
 
-$ curl -i -X POST http://localhost:5173/api/memos \
-    -H "Content-Type: application/json" -d '{"text":""}'
-HTTP/1.1 400 Bad Request
+$ curl -X DELETE http://localhost:5173/api/memos/1
+{"ok":true}
 ```
 
-空のメモを送ると、Zod のチェックで `400 Bad Request` が返ってくることも確かめましょう。**画面の側でチェックしていても、API の側でも必ずチェックする**のが基本です（「セキュリティ」の章）。
+<Think title="予想してから試そう">
+次のリクエストを送ると、それぞれどんなステータスコードが返ってくるでしょうか。**先に予想を書いてから**、`curl -i`（`-i` はステータスコードも表示する）で確かめましょう。
+
+1. `{"text":""}` を POST する
+2. `{"text":"   "}`（空白だけ）を POST する
+3. 141 文字のメモを POST する
+4. `DELETE /api/memos/abc` を送る
+</Think>
+
+<Answer title="答え合わせ">
+4つとも `400 Bad Request` です。
+
+1. `.min(1)` で、1 文字未満は受け付けない
+2. `.trim()` で前後の空白を取り除いてから `.min(1)` をチェックするので、空白だけも空と同じ扱いになる
+3. `.max(140)` で、141 文字以上は受け付けない
+4. `abc` は `z.coerce.number()` で数に変換できない（`NaN` になる）ので、チェックで弾かれる
+
+画面の側でもチェックしますが、API は `curl` のように画面を通らずに直接呼ばれることもあります。**画面でチェックしていても、API の側でも必ずチェックする**のが基本です（「セキュリティ」の章）。
+</Answer>
 
 ## ステップ3：API を呼ぶクライアントを作る
 
@@ -168,7 +220,7 @@ export type Memo = InferResponseType<typeof client.api.memos.$get>[number];
 
 ## ステップ4：画面を作る
 
-`src/App.tsx` を、次のように書き換えます。
+`src/App.tsx` を書き換えます。一覧の読み込みと投稿の処理は、次のとおりです。
 
 ```tsx
 // src/App.tsx
@@ -203,8 +255,7 @@ export default function App() {
   }
 
   async function handleDelete(id: number) {
-    await client.api.memos[":id"].$delete({ param: { id: String(id) } });
-    setMemos(memos.filter((m) => m.id !== id));
+    // TODO：API でメモを削除し、画面の一覧からも取り除く
   }
 
   return (
@@ -218,7 +269,7 @@ export default function App() {
           maxLength={140}
           aria-label="メモ"
         />
-        <button type="submit" disabled={text.trim() === ""}>投稿</button>
+        <button type="submit" disabled={false /* TODO：空のときは押せないようにする */}>投稿</button>
       </form>
       {error && <p className={styles.error}>{error}</p>}
       <p className={styles.count}>{text.length} / 140</p>
@@ -237,6 +288,57 @@ export default function App() {
   );
 }
 ```
+
+<Think>
+`TODO` の2か所を埋めましょう。
+
+1. **`handleDelete`**：ステップ2で作った削除の API を `client` から呼び、成功したら、画面の一覧（`memos`）からもそのメモを取り除く
+2. **投稿ボタン**：入力欄が空のとき、または**空白だけ**のときは押せないようにする
+
+書けたら、ステップ5の前に次のことを確かめます。
+
+- 削除ボタンを押すと一覧から消え、ページを再読み込みしても戻ってこない（API でも消えている）
+- 空白だけを入力しても、投稿ボタンが押せない
+</Think>
+
+<Answer title="ヒントを見る">
+- API の呼び方は、`$get` や `$post` と同じ形です。URL に `:id` がある API は、`client.api.memos[":id"]` のように書き、引数の `param` で値を渡します。URL の一部なので、値は**文字列**にします
+- `client.api.memos[":id"].$` まで打つと、エディタが使えるメソッドの候補を出してくれます。これが Hono RPC で型を共有しているうれしさです
+- 一覧から取り除くのは、API と同じく `filter` です
+- 空白だけかどうかは、文字列の `trim()`（前後の空白を取り除く）を使うと調べられます
+</Answer>
+
+<Answer>
+```tsx
+  async function handleDelete(id: number) {
+    const res = await client.api.memos[":id"].$delete({ param: { id: String(id) } });
+    if (!res.ok) {
+      setError("削除できませんでした");
+      return;
+    }
+    setMemos(memos.filter((m) => m.id !== id));
+  }
+```
+
+```tsx
+        <button type="submit" disabled={text.trim() === ""}>投稿</button>
+```
+
+API が失敗したときに画面からだけ消してしまうと、再読み込みしたときにメモが戻ってきて、利用者が混乱します。`res.ok` を確かめてから画面を更新するのが安全です。
+</Answer>
+
+<Think title="考えてみよう：なぜ push ではいけないのか">
+`handleSubmit` では `setMemos([memo, ...memos])` と、新しい配列を作っています。
+これを `memos.unshift(memo); setMemos(memos);`（今の配列の先頭に足して、同じ配列を渡す）に書き換えると、どうなるでしょうか。予想してから、実際に書き換えて試してみましょう。
+</Think>
+
+<Answer title="答え合わせ">
+投稿しても、**画面が更新されません**（ほかの操作で描き直されたときに、初めて表示されます）。
+
+React は、`setMemos` に渡された値が**前と同じものかどうか**を `===`（TypeScript編の「値と参照」の章）で比べ、同じなら「変わっていない」と判断して描き直しを省きます。
+`unshift` は配列の中身を書き換えるだけで、配列そのもの（番地）は同じままなので、React には変化が伝わりません。
+新しい配列を作ると番地が変わるので、React は変化に気づけます。これが、React で状態をイミュータブルに更新する理由です。
+</Answer>
 
 見た目は CSS Modules（「フロントエンド」の章）で整えます。
 
@@ -263,8 +365,16 @@ export default function App() {
 
 ### 型に助けてもらう
 
-試しに、`server/index.ts` の `text` を `body` に名前を変えてみましょう。保存した瞬間に、`src/App.tsx` の `memo.text` や `$post({ json: { text } })` に赤い波線が付くはずです。
+試しに、`server/index.ts` の `Memo` 型と Zod のチェックで、`text` を `body` に名前を変えてみましょう。
+
+<Think title="予想してから試そう">
+名前を変えて保存すると、`src/App.tsx` のどこに赤い波線が付くでしょうか。**先に予想してから**確かめましょう。
+</Think>
+
+<Answer title="答え合わせ">
+`memo.text`（一覧の表示と、削除ボタンの `aria-label`）と、`$post({ json: { text } })` の2種類の場所に赤い波線が付きます。
 フロントとバックの食い違いを、実行する前に見つけられるのが、TypeScript で両方を書くことのいちばんの強みです。確かめたら、元に戻しておきましょう。
+</Answer>
 
 ## ステップ5：公開する
 
@@ -304,6 +414,18 @@ $ git commit -m "ひとことメモアプリを作成"
 2. **データベースに保存する**：「データベースの基礎」「TypeScriptから使う」の章を学んだら、`memos` 配列を Cloudflare D1 のテーブルに置き換えて、再起動してもメモが消えないようにする
 3. **ログインした人だけ投稿できるようにする**：「認証」の章を学んだら、投稿と削除をログインした本人だけに制限する
 4. **XSS を確かめる**：メモに `<script>alert(1)</script>` と書いて投稿しても、文字として表示されるだけで実行されないことを確かめ、その理由を説明する（「セキュリティ」の章）
+
+発展課題には解答例を付けていません。考える手がかりだけを置いておきます。
+
+<Answer title="1 のヒント">
+- サーバー：`Memo` 型に `likes` を足し、投稿するときは `0` から始める。`.post("/api/memos/:id/like", ...)` で、該当するメモだけ `likes` を 1 増やした**新しいオブジェクト**に置きかえる（`map` と、スプレッド構文 `{ ...m, likes: m.likes + 1 }`）
+- 画面：API が返した新しいメモで、一覧の中の同じ `id` のメモを置きかえる。これも `map` で書ける
+</Answer>
+
+<Answer title="4 のヒント">
+JSX の `{memo.text}` は、文字列を **HTML としてではなく、文字として**画面に入れます（DOM の `textContent` に入れるのと同じ。「ブラウザとDOM」の章）。
+では、どんな書き方をすると危険になるでしょうか。React の `dangerouslySetInnerHTML` という名前の意味を調べてみましょう。
+</Answer>
 
 ## ふりかえり
 
