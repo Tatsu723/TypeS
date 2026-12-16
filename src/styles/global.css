@@ -686,10 +686,21 @@ pre {
   margin: 36px 0 8px;
   scroll-margin-top: calc(var(--header-h) + 16px);
 }
+.table-wrap {
+  margin: 16px 0;
+  overflow-x: auto;
+}
 .chapter table {
   border-collapse: collapse;
   margin: 16px 0;
   font-size: 15px;
+}
+.table-wrap > table {
+  margin: 0;
+}
+/* 1列目は行の見出しになることが多いので、狭い画面でも1文字ずつ折り返さない */
+.table-wrap td:first-child {
+  white-space: nowrap;
 }
 .chapter th,
 .chapter td {

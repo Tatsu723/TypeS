@@ -200,8 +200,18 @@ function Pre(props: ComponentProps<'pre'>) {
   return <pre {...props} />;
 }
 
+/** 表は横に長くなることがあるので、狭い画面では表だけを横スクロールさせる */
+function Table(props: ComponentProps<'table'>) {
+  return (
+    <div className="table-wrap">
+      <table {...props} />
+    </div>
+  );
+}
+
 export const mdxComponents: MDXComponents = {
   pre: Pre,
+  table: Table,
   Hint,
   Note,
   Warning,
