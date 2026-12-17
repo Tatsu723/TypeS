@@ -2580,20 +2580,20 @@ pre {
 .dashboard {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 24px 24px 56px;
+  padding: 16px 24px;
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
   align-items: start;
 }
-.dash-card {
+.dash-card,
+.dash-inspector {
   background: var(--c-bg-elevated);
   border-radius: var(--radius-l);
   box-shadow: 0 1px 2px var(--c-shadow);
 }
 :root[data-theme='dark'] .dash-card,
-:root[data-theme='dark'] .dash-inspector,
-:root[data-theme='dark'] .dash-resume {
+:root[data-theme='dark'] .dash-inspector {
   box-shadow: none;
   border: 1px solid var(--c-separator);
 }
@@ -2619,38 +2619,38 @@ pre {
   font-weight: 600;
   white-space: nowrap;
 }
-.dash-badge.warn {
-  background: var(--c-warn-soft);
-  color: var(--c-warn);
-}
 .dash-badge.primary {
   background: var(--c-primary-soft);
   color: var(--c-primary-text);
 }
+.dash-field-icon {
+  display: block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-/* 左：インスペクター（スクロールしても残る） */
+/* 左：インスペクター */
 .dash-inspector {
-  position: sticky;
-  top: calc(var(--header-h, 56px) + 16px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 18px 14px 14px;
-  background: var(--c-bg-elevated);
-  border-radius: var(--radius-l);
-  box-shadow: 0 1px 2px var(--c-shadow);
+  gap: 10px;
+  padding: 14px 12px 12px;
 }
 .dash-hello {
   padding: 0 4px;
 }
 .dash-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
 }
 .dash-total {
-  padding: 14px;
+  padding: 10px 12px;
   border-radius: var(--radius);
   background: var(--c-bg-soft);
 }
@@ -2658,7 +2658,7 @@ pre {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .dash-total-head h2 {
   margin: 0;
@@ -2667,28 +2667,67 @@ pre {
   color: var(--c-muted);
 }
 .dash-total-pct {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--c-primary-text);
   font-variant-numeric: tabular-nums;
 }
 .dash-total-sub {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   font-size: 12px;
   color: var(--c-muted);
   font-variant-numeric: tabular-nums;
 }
 .dash-total-sub strong {
   color: var(--c-text);
+  font-size: 13px;
+}
+/* 続きから：いちばん大事な操作なので、塗りのボタンにする */
+.dash-resume-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px 6px 14px;
+  border-radius: var(--radius);
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+}
+.dash-resume-link:hover {
+  background: var(--c-primary-hover);
+  text-decoration: none;
+}
+.dash-resume-link:focus-visible {
+  outline: 2px solid var(--c-nav-active);
+  outline-offset: 2px;
+}
+.dash-resume-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.dash-resume-label {
+  font-size: 11px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-resume-title {
   font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dash-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .dash-nav-label {
-  margin: 10px 8px 4px;
+  margin: 6px 8px 2px;
   font-size: 12px;
   font-weight: 600;
   color: var(--c-muted);
@@ -2701,8 +2740,8 @@ pre {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 2px 8px;
   border: none;
   border-radius: var(--radius-s);
   background: none;
@@ -2725,21 +2764,12 @@ pre {
   outline: 2px solid var(--c-nav-active);
   outline-offset: 1px;
 }
-.dash-field-icon {
-  display: block;
-  flex-shrink: 0;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* 分野のアイコン：角の丸い小さな四角に入れ、進み具合で色を変える */
 .dash-nav-icon {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
   flex-shrink: 0;
   background: var(--c-fill);
@@ -2775,7 +2805,7 @@ pre {
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 10px 6px 0;
+  padding: 8px 6px 0;
   border-top: 1px solid var(--c-separator);
   font-size: 12px;
   color: var(--c-muted);
@@ -2797,64 +2827,19 @@ pre {
   background: var(--c-ng);
 }
 
-/* 右 */
+/* 右：選んだ分野の章ごとの進捗 */
 .dash-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
   min-width: 0;
 }
-
-/* 学習再開のバナー */
-.dash-resume {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 18px 24px;
-  border-radius: var(--radius-l);
-  background: linear-gradient(90deg, var(--c-primary-soft), var(--c-bg-elevated) 85%);
-  box-shadow: 0 1px 2px var(--c-shadow);
-}
-.dash-resume-text {
-  min-width: 0;
-}
-.dash-resume-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--c-muted);
-}
-.dash-resume-title {
-  margin: 6px 0 4px;
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.dash-resume-goal {
-  margin: 0;
-  color: var(--c-muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.dash-resume .btn {
-  flex-shrink: 0;
-}
-
-/* 章ごとの進捗 */
 .dash-detail {
-  padding: 20px 24px 24px;
+  padding: 16px 20px;
 }
 .dash-detail-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
-  padding-bottom: 14px;
-  margin-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--c-separator);
 }
 .dash-detail-title {
@@ -2863,11 +2848,9 @@ pre {
   flex-wrap: wrap;
   gap: 10px;
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.35;
-}
-.dash-detail-title {
   scroll-margin-top: calc(var(--header-h) + 24px);
 }
 .dash-detail-icon {
@@ -2895,12 +2878,15 @@ pre {
   font-size: 20px;
   color: var(--c-text);
 }
+.dash-detail-scroll {
+  padding-top: 12px;
+}
 .dash-chapter-section + .dash-chapter-section {
-  margin-top: 18px;
+  margin-top: 10px;
 }
 .dash-chapter-section-title {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0 0 6px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-muted);
 }
@@ -2909,19 +2895,19 @@ pre {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 .dash-chapter {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 10px;
   border: 1px solid var(--c-separator);
   border-radius: var(--radius-s);
   color: var(--c-text);
-  font-size: 14px;
+  font-size: 13px;
 }
 .dash-chapter:hover {
   background: var(--c-hover);
@@ -2956,7 +2942,7 @@ pre {
 }
 .dash-pill {
   flex-shrink: 0;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
@@ -2972,231 +2958,125 @@ pre {
   color: var(--c-warn);
 }
 
-/* 周辺知識の全体状況 */
-.dash-overview-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--c-muted);
-}
-.dash-overview-head h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.dash-overview-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: 6px;
-}
-.dash-overview-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 10px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--radius-s);
-  background: var(--c-bg-elevated);
-  color: var(--c-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dash-overview-tile:hover {
-  background: var(--c-hover);
-}
-.dash-overview-tile.selected {
-  border-color: var(--c-primary);
-  box-shadow: inset 0 0 0 1px var(--c-primary);
-}
-.dash-overview-tile:focus-visible {
-  outline: 2px solid var(--c-nav-active);
-  outline-offset: 1px;
-}
-.dash-overview-name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 1;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-.dash-overview-pct {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--c-primary-text);
-  font-variant-numeric: tabular-nums;
-}
-.dash-overview-tile.complete .dash-overview-pct {
-  color: var(--c-ok-text);
-}
-.dash-overview-tile.complete .dash-bar > div {
-  background: var(--c-ok);
-}
-.dash-overview-tile .dash-bar {
-  height: 4px;
-}
-
-/* 1画面に収める（PC）：ダッシュボードを画面の高さちょうどにし、収まらない分だけ中でスクロールさせる。
-   とても低い画面では無理に詰めず、ふつうにページをスクロールさせる */
-@media (min-width: 901px) and (min-height: 600px) {
+/* 1画面に収める（PC）：LP と同じく、ヘッダー・本文・1行のフッターを縦に並べて画面の高さちょうどにする。
+   左の一覧も右の章も、ふつうの大きさの画面ならスクロールなしで全部見える。
+   それより低い画面では、収まらない分だけそれぞれの中でスクロールさせる */
+@media (min-width: 901px) and (min-height: 560px) {
+  .app:has(.dashboard) {
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .app:has(.dashboard) .app-body {
+    flex: 1;
+    min-height: 0;
+  }
+  .app-main:has(.dashboard) {
+    min-height: 0;
+    height: 100%;
+  }
+  .app-content:has(> .dashboard) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
   .dashboard {
-    height: calc(100svh - var(--header-h));
-    padding-top: 16px;
-    padding-bottom: 16px;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    box-sizing: border-box;
     grid-template-rows: minmax(0, 1fr);
-    gap: 16px;
     align-items: stretch;
   }
   .dash-inspector {
-    position: static;
     min-height: 0;
     overflow-y: auto;
-    gap: 12px;
-    padding: 14px 12px 12px;
   }
   .dash-nav {
     flex: 1;
   }
-  .dash-nav-item {
-    min-height: 32px;
-    padding: 3px 8px;
-  }
-  .dash-nav-label {
-    margin-top: 8px;
-  }
-  .dash-total {
-    padding: 12px;
-  }
-  .dash-total-sub {
-    margin-top: 6px;
-  }
   .dash-body {
     min-height: 0;
-    gap: 12px;
-  }
-  .dash-resume {
-    padding: 14px 20px;
-  }
-  .dash-resume-title {
-    margin: 4px 0 2px;
-    font-size: 19px;
-  }
-  .dash-resume-goal {
-    font-size: 13px;
+    display: flex;
+    flex-direction: column;
   }
   .dash-detail {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px 20px 16px;
-  }
-  .dash-detail-head {
-    padding-bottom: 12px;
-    margin-bottom: 0;
   }
   .dash-detail-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding-top: 12px;
     margin: 0 -6px;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding: 12px 6px 0;
+  }
+}
+/* 低めの画面では、余白と行を詰め、分野の説明文を省く */
+@media (min-width: 901px) and (min-height: 560px) and (max-height: 820px) {
+  .dashboard {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 12px;
+  }
+  .dash-inspector {
+    gap: 8px;
+    padding: 12px 10px 10px;
+  }
+  .dash-total-sub {
+    margin-top: 4px;
+  }
+  .dash-nav-item {
+    min-height: 29px;
+  }
+  .dash-nav-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+  .dash-detail {
+    padding: 12px 18px;
+  }
+  .dash-detail-sub {
+    display: none;
+  }
+  .dash-detail-head {
+    padding-bottom: 10px;
+  }
+  .dash-chapters {
+    gap: 5px 6px;
+  }
+  .dash-chapter {
+    min-height: 30px;
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
   .dash-chapter-section + .dash-chapter-section {
     margin-top: 8px;
   }
   .dash-chapter-section-title {
     margin-bottom: 4px;
-    font-size: 12px;
-  }
-  /* 章は3列・低めの行にして、TypeScript編（23章）もスクロールなしで見渡せるようにする */
-  .dash-chapters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px 6px;
-  }
-  .dash-chapter {
-    min-height: 30px;
-    padding: 3px 8px 3px 10px;
-    gap: 8px;
-    font-size: 13px;
-  }
-  .dash-pill {
-    padding: 1px 7px;
-  }
-  /* 再開バナー：ねらいはタイトルの横に1行で */
-  .dash-resume-heading {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-    margin-top: 4px;
-  }
-  .dash-resume-title {
-    margin: 0;
-    flex-shrink: 0;
-  }
-  .dash-resume-goal {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* 分野のタイル：名前は1行、その下に % とバー */
-  .dash-overview-tile {
-    padding: 7px 9px 8px;
-    gap: 2px;
-  }
-  .dash-overview-name {
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .dash-overview-name > :last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .dash-overview-pct {
-    font-size: 14px;
   }
 }
-/* 低めの画面では、分野の説明文を省いて章の一覧に場所を譲る */
-@media (min-width: 901px) and (min-height: 600px) and (max-height: 820px) {
-  .dash-detail-sub {
-    display: none;
+@media (min-width: 901px) and (min-height: 560px) and (max-height: 740px) {
+  .dash-inspector {
+    gap: 6px;
+    padding: 10px 10px 8px;
   }
-  .dash-detail-head {
-    align-items: center;
-    padding-bottom: 10px;
+  .dash-sync {
+    padding-top: 6px;
   }
-  .dashboard {
-    padding-top: 12px;
-    padding-bottom: 12px;
+  .dash-total {
+    padding: 8px 12px;
   }
-  .dash-body {
-    gap: 10px;
-  }
-  .dash-resume {
-    padding: 10px 18px;
-  }
-  .dash-detail {
-    padding-top: 12px;
-    padding-bottom: 12px;
+  .dash-nav-item {
+    min-height: 27px;
   }
 }
-@media (min-width: 901px) and (max-width: 1100px) and (min-height: 600px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   .dash-chapters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3223,45 +3103,20 @@ pre {
   .dashboard {
     grid-template-columns: minmax(0, 1fr);
   }
-  .dash-inspector {
-    position: static;
-  }
-  /* 1列になったら、学習再開を最初に出す */
-  .dash-body {
-    display: contents;
-  }
-  .dash-resume {
-    order: -1;
-  }
   .dash-chapters {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .dash-overview-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
   .dashboard {
-    padding: 16px 16px 48px;
-    gap: 16px;
-  }
-  .dash-resume {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 18px;
-  }
-  .dash-resume .btn {
-    width: 100%;
+    padding: 16px 16px 32px;
   }
   .dash-detail {
-    padding: 16px 16px 20px;
+    padding: 16px;
   }
   .dash-detail-head {
     flex-direction: column;
+    align-items: flex-start;
     gap: 6px;
-  }
-  /* 狭い画面では左の一覧と同じ内容になるので省く */
-  .dash-overview {
-    display: none;
   }
 }
