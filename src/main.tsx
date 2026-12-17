@@ -20,8 +20,8 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<HomePage />} />
           <Route path="*" element={<HomePage />} />
         </Route>
-        {/* ダッシュボードは縦に長いので、フッターは LP のような1行ではなく通常のものにする */}
-        <Route element={<Layout sidebar={false} compactFooter={false} />}>
+        {/* ダッシュボードも LP と同じく画面1つに収めるので、フッターは1行にする */}
+        <Route element={<Layout sidebar={false} />}>
           <Route
             path="dashboard"
             element={

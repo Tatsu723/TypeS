@@ -32,8 +32,6 @@ export default function DashboardPage() {
   const extras = groups.slice(1);
   const all = groups.flatMap((g) => g.chapters);
   const done = all.filter((c) => c.status === 'done').length;
-  const extraDone = extras.reduce((n, g) => n + g.done, 0);
-  const extraTotal = extras.reduce((n, g) => n + g.chapters.length, 0);
   const exercises = exerciseStats(p);
 
   const resume = resumeChapter(p);
@@ -73,6 +71,17 @@ export default function DashboardPage() {
           </p>
         </section>
 
+        {/* 続きから：最後に開いた章へ */}
+        <Link className="dash-resume-link" to={chapterPath(resume)}>
+          <span className="dash-resume-text">
+            <span className="dash-resume-label">
+              {started ? '続きから' : 'はじめから'}・{editionTitle(resume.edition)} {chapterLabel(resume)}
+            </span>
+            <span className="dash-resume-title">{resume.title}</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </Link>
+
         <nav className="dash-nav" aria-label="表示する分野">
           <p className="dash-nav-label">中心に学ぶ</p>
           <NavItem group={ts} selected={selected.key === ts.key} onSelect={select} />
@@ -90,30 +99,6 @@ export default function DashboardPage() {
 
       {/* ---------- 右：内容 ---------- */}
       <div className="dash-body">
-        {/* 学習再開：いちばん大事な操作なので、いちばん上に置く */}
-        <section className="dash-resume" aria-labelledby="dash-resume-title">
-          <div className="dash-resume-text">
-            <p className="dash-resume-meta">
-              <span className="dash-badge warn">{started ? '学習再開' : 'はじめの一歩'}</span>
-              <span>
-                {editionTitle(resume.edition)}・{chapterLabel(resume)}
-              </span>
-            </p>
-            <div className="dash-resume-heading">
-              <h2 id="dash-resume-title" className="dash-resume-title">
-                {resume.title}
-              </h2>
-              <p className="dash-resume-goal" title={resume.goal}>
-                {resume.goal}
-              </p>
-            </div>
-          </div>
-          <Link className="btn primary big" to={chapterPath(resume)}>
-            {started ? '続きから再開' : '学びはじめる'}
-            <Icon name="chevron" size={16} />
-          </Link>
-        </section>
-
         {/* 選んだ分野の、章ごとの進み具合 */}
         <section className="dash-card dash-detail" aria-labelledby="dash-detail-title">
           <header className="dash-detail-head">
@@ -156,38 +141,6 @@ export default function DashboardPage() {
             ))}
           </div>
         </section>
-
-        {/* 周辺知識の全体状況：分野を見比べ、押すとその分野へ */}
-        <section className="dash-overview" aria-labelledby="dash-overview-title">
-          <div className="dash-overview-head">
-            <h2 id="dash-overview-title">周辺知識{extras.length}分野の全体状況</h2>
-            <span>
-              合計 {extraDone} / {extraTotal} 章完了
-            </span>
-          </div>
-          <ul className="dash-overview-list">
-            {extras.map((g) => {
-              const value = pct(g.done, g.chapters.length);
-              return (
-                <li key={g.key}>
-                  <button
-                    type="button"
-                    className={`dash-overview-tile${selected.key === g.key ? ' selected' : ''}${value === 100 ? ' complete' : ''}`}
-                    onClick={() => select(g.key)}
-                    aria-pressed={selected.key === g.key}
-                    title={g.title}
-                  >
-                    <span className="dash-overview-name">
-                      <span>{SHORT_TITLES[g.title] ?? g.title}</span>
-                    </span>
-                    <span className="dash-overview-pct">{value}%</span>
-                    <Bar value={value} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
       </div>
     </div>
   );
@@ -224,11 +177,6 @@ const FIELD_ICONS: Record<string, string[]> = {
     'M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4',
   ],
   AIの活用: ['M11 3l1.8 4.7 4.7 1.8-4.7 1.8L11 16l-1.8-4.7L4.5 9.5l4.7-1.8z', 'M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'],
-};
-/** 下の小さなタイルに入りきらない分野名の短縮形（正式名は title で出す） */
-const SHORT_TITLES: Record<string, string> = {
-  ネイティブアプリ: 'ネイティブ',
-  コンピュータの基礎知識: 'コンピュータ',
 };
 const FALLBACK_ICON = ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'];
 
