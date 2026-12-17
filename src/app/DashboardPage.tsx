@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
 import { Navigate, Link } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import type { ChapterMeta, ChapterStatus, EditionId } from '../content/types';
 import { chapterStatus, useProgress, type ProgressState } from '../progress/store';
 import { useAuth, type SyncStatus } from '../progress/sync';
-import { Icon, StatusIcon, STATUS_TEXT } from './Layout';
+import { FieldIllustration } from './FieldIllustration';
+import { Icon, STATUS_TEXT } from './Layout';
 import { usePageMeta } from './usePageMeta';
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
@@ -91,7 +91,7 @@ export default function DashboardPage() {
       </header>
 
       {/* 全体の地図：TypeScript編を大きく、周辺知識の9分野をそのまわりに */}
-      <div className="dash-bento" style={{ '--dash-rows': rowTemplate(extras) } as CSSProperties}>
+      <div className="dash-bento">
         <FieldCard group={ts} resumeId={resume.id} large />
         {extras.map((g) => (
           <FieldCard key={g.key} group={g} resumeId={resume.id} />
@@ -145,51 +145,97 @@ function FieldIcon({ title, size = 18 }: { title: string; size?: number }) {
   );
 }
 
+/** タイルの「何をやるのか」のひと言 */
+const FIELD_SUMMARY: Record<string, string> = {
+  開発の土台: 'ターミナルと Git で、開発の道具をそろえる',
+  Webの基礎: 'HTML・CSS とブラウザの仕組みを知る',
+  デザイン: '使いやすい画面を考え、Figma で形にする',
+  Webアプリ: '画面とサーバーをつないで、Webアプリを作る',
+  データベース: 'データを保存して、TypeScript から使う',
+  公開と運用: 'アプリを世界に公開し、安全に運用する',
+  ネイティブアプリ: 'Tauri でパソコンとスマホのアプリを作る',
+  コンピュータの基礎知識: 'CPU・OS・ネットワークの仕組みを知る',
+  AIの活用: 'AI と相談しながら、アプリを作り広げる',
+};
+
 function FieldCard({ group, resumeId, large = false }: { group: Group; resumeId: string; large?: boolean }) {
   const total = group.chapters.length;
   const status: ChapterStatus = group.done === total ? 'done' : group.done > 0 || group.learning > 0 ? 'learning' : 'todo';
-  const value = pct(group.done, total);
   const titleId = `dash-field-${group.key}`;
+  // タイルを押したら、その分野の続き（まだ終わっていない最初の章）へ
+  const next = group.chapters.find((c) => c.ch.id === resumeId) ?? group.chapters.find((c) => c.status !== 'done') ?? group.chapters[0];
+  const action = status === 'done' ? '復習する' : status === 'learning' ? '続ける' : '始める';
   return (
-    <section className={`dash-card dash-field${large ? ' large' : ''}`} aria-labelledby={titleId}>
-      <header className="dash-field-head">
-        <span className={`dash-field-badge ${status}`}>
-          <FieldIcon title={group.title} size={large ? 20 : 16} />
+    <section
+      className={`dash-card dash-field ${status}${large ? ' large' : ''}`}
+      aria-labelledby={titleId}
+      title={large ? undefined : FIELD_SUMMARY[group.title]}
+    >
+      <Link className="dash-field-link" to={chapterPath(next.ch)} aria-describedby={`${titleId}-sum`}>
+        <span className="dash-field-art">
+          <FieldIllustration title={group.title} />
         </span>
-        <h2 id={titleId} className="dash-field-title" title={group.title}>
-          {group.title}
-        </h2>
-      </header>
-      <div className="dash-field-progress">
-        <Bar value={value} label={`${group.title}の進捗（${total}章中${group.done}章完了）`} />
-        <span className="dash-field-count">
-          <strong>{group.done}</strong>/{total}章{large && `（${value}%）`}
+        <span className="dash-field-text">
+          <span className="dash-field-head">
+            <span className="dash-field-badge">
+              <FieldIcon title={group.title} size={large ? 18 : 14} />
+            </span>
+            <h2 id={titleId} className="dash-field-title" title={group.title}>
+              {group.title}
+            </h2>
+            <span className="dash-field-action">
+              {action}
+              <Icon name="chevron" size={12} />
+            </span>
+          </span>
+          <span id={`${titleId}-sum`} className="dash-field-summary">
+            {large ? group.description : (FIELD_SUMMARY[group.title] ?? '')}
+          </span>
         </span>
-      </div>
-      <div className="dash-field-body">
-        {group.sections.map((section) => (
-          <div key={section.title || 'all'} className="dash-section">
-            {section.title && <h3 className="dash-section-title">{section.title}</h3>}
-            <ul className="dash-chapters">
-              {section.chapters.map(({ ch, status: s }) => (
-                <li key={ch.id}>
-                  <Link
-                    to={chapterPath(ch)}
-                    className={`dash-chapter ${s}${ch.id === resumeId ? ' current' : ''}`}
-                    aria-current={ch.id === resumeId ? 'step' : undefined}
-                    title={`${ch.title}（${STATUS_TEXT[s]}）`}
-                  >
-                    <StatusIcon status={s} size={14} />
-                    <span className="dash-chapter-num">{ch.number}</span>
-                    <span className="dash-chapter-title">{ch.title}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      </Link>
+      {large ? (
+        <ul className="dash-parts">
+          {group.sections.map((section) => (
+            <li key={section.title} className="dash-part">
+              <span className="dash-part-title">{section.title}</span>
+              <Dots entries={section.chapters} resumeId={resumeId} />
+              <span className="dash-field-count">
+                {section.chapters.filter((c) => c.status === 'done').length}/{section.chapters.length}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="dash-field-progress">
+          <Dots entries={group.chapters} resumeId={resumeId} />
+          <span className="dash-field-count">
+            <strong>{group.done}</strong>/{total}章
+          </span>
+        </div>
+      )}
     </section>
+  );
+}
+
+/** 章ごとの進み具合を、名前を出さずに小さな印で並べる（押すとその章へ。章名は読み上げとツールチップで出す） */
+function Dots({ entries, resumeId }: { entries: Entry[]; resumeId: string }) {
+  return (
+    <ol className="dash-dots">
+      {entries.map(({ ch, status }) => {
+        const label = `${ch.edition === 'ts' ? '第' : ''}${ch.number}${ch.edition === 'ts' ? '章' : ''} ${ch.title}（${STATUS_TEXT[status]}）`;
+        return (
+          <li key={ch.id}>
+            <Link
+              to={chapterPath(ch)}
+              className={`dash-dot ${status}${ch.id === resumeId ? ' current' : ''}`}
+              aria-label={label}
+              title={label}
+              aria-current={ch.id === resumeId ? 'step' : undefined}
+            />
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -282,16 +328,6 @@ function chapterLabel(ch: ChapterMeta) {
 
 function editionTitle(id: EditionId) {
   return editions.find((e) => e.id === id)?.title ?? '';
-}
-
-/**
- * PC で地図の3段の高さを、それぞれの段でいちばん章の多い分野に合わせて配分する（周辺知識は3つずつ1段に並ぶ）。
- * 見出しとバーの分を章およそ4行分として足す
- */
-function rowTemplate(extras: Group[]) {
-  const rows: number[] = [];
-  for (let i = 0; i < extras.length; i += 3) rows.push(4 + Math.max(...extras.slice(i, i + 3).map((g) => g.chapters.length)));
-  return rows.map((n) => `minmax(0, ${n}fr)`).join(' ');
 }
 
 function pct(n: number, total: number) {
