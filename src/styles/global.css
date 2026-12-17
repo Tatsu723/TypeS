@@ -378,27 +378,36 @@ pre {
   font-size: 14px;
   line-height: 1.6;
 }
+/* 縦幅を抑えたフッター：1段目に補足、2段目に規約のリンクと著作権表示 */
 .footer-inner {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 24px 32px;
+  padding: 14px 24px 12px;
 }
 .footer-note {
   margin: 0;
-  padding: 0 0 16px;
+  padding: 0 0 10px;
   border-bottom: 0.5px solid var(--footer-line);
+  font-size: 13px;
+}
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  padding-top: 4px;
 }
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  margin: 8px 0;
 }
-/* リンクの間は縦の区切り線。押せる範囲は高さ 44px */
+/* リンクの間は縦の区切り線 */
 .footer-links a {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  font-size: 15px;
+  min-height: 32px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--footer-text);
 }
@@ -466,6 +475,7 @@ pre {
   margin: 0;
   padding: 0;
   border: none;
+  font-size: inherit;
 }
 /* 進捗のリセット（進捗があるときだけ出す） */
 .footer-reset {
@@ -485,20 +495,15 @@ pre {
      場所を取らない inset の影で描く */
   box-shadow: inset 0 0.5px 0 var(--c-separator);
 }
-/* 狭い画面ではリンクを縦に並べ、区切り線は出さない */
+/* 狭い画面では、押しやすいようリンクの高さを 44px にする */
 @media (max-width: 640px) {
-  .footer-links {
-    flex-direction: column;
-  }
-  .footer-links a + a::before {
-    display: none;
+  .footer-links a {
+    min-height: 44px;
   }
 }
 .footer-legal {
   margin: 0;
-  padding-top: 16px;
-  border-top: 0.5px solid var(--footer-line);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 /* ---------- 目次（サイドバー） ---------- */
@@ -1934,7 +1939,7 @@ pre {
     grid-template-columns: 1fr;
   }
   .footer-inner {
-    padding: 24px 20px 28px;
+    padding: 14px 20px 12px;
   }
   .header-progress-label {
     display: none;

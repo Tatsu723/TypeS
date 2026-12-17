@@ -129,7 +129,6 @@ function Footer({ compact }: { compact: boolean }) {
   const auth = useAuth();
   const signedIn = auth.status === 'signed-in';
   const started = Object.keys(p.visited).length > 0 || Object.keys(p.solved).length > 0;
-  const firstOf = (id: string) => allChapters.find((c) => c.edition === id && c.load);
   const reset = started && (
     <button
       type="button"
@@ -172,22 +171,13 @@ function Footer({ compact }: { compact: boolean }) {
           {signedIn ? '学習の進捗と書きかけのコードは、Google アカウントに保存され、ほかの端末でも続きから学べます。' : note(auth.status)}
           {reset}
         </p>
-        <nav className="footer-links" aria-label="フッター">
-          <Link to="/">トップ</Link>
-          {editions.map((ed) => {
-            const first = firstOf(ed.id);
-            return (
-              first && (
-                <Link key={ed.id} to={chapterPath(first)}>
-                  {ed.title}を始める
-                </Link>
-              )
-            );
-          })}
-          <Link to="/terms">利用規約</Link>
-          <Link to="/privacy">プライバシーポリシー</Link>
-        </nav>
-        <p className="footer-legal">Copyright © {new Date().getFullYear()} Tatsu723</p>
+        <div className="footer-bottom">
+          <nav className="footer-links" aria-label="フッター">
+            <Link to="/terms">利用規約</Link>
+            <Link to="/privacy">プライバシーポリシー</Link>
+          </nav>
+          <p className="footer-legal">Copyright © {new Date().getFullYear()} Tatsu723</p>
+        </div>
       </div>
     </footer>
   );
