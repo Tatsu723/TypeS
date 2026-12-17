@@ -75,7 +75,7 @@ export default function DashboardPage() {
 
         <nav className="dash-nav" aria-label="表示する分野">
           <p className="dash-nav-label">中心に学ぶ</p>
-          <NavItem group={ts} selected={selected.key === ts.key} onSelect={select} icon="code" />
+          <NavItem group={ts} selected={selected.key === ts.key} onSelect={select} />
           <p className="dash-nav-label">周辺知識（{extras.length}分野）</p>
           {extras.map((g) => (
             <NavItem key={g.key} group={g} selected={selected.key === g.key} onSelect={select} />
@@ -99,10 +99,14 @@ export default function DashboardPage() {
                 {editionTitle(resume.edition)}・{chapterLabel(resume)}
               </span>
             </p>
-            <h2 id="dash-resume-title" className="dash-resume-title">
-              {resume.title}
-            </h2>
-            <p className="dash-resume-goal">{resume.goal}</p>
+            <div className="dash-resume-heading">
+              <h2 id="dash-resume-title" className="dash-resume-title">
+                {resume.title}
+              </h2>
+              <p className="dash-resume-goal" title={resume.goal}>
+                {resume.goal}
+              </p>
+            </div>
           </div>
           <Link className="btn primary big" to={chapterPath(resume)}>
             {started ? '続きから再開' : '学びはじめる'}
@@ -115,6 +119,9 @@ export default function DashboardPage() {
           <header className="dash-detail-head">
             <div>
               <h2 id="dash-detail-title" className="dash-detail-title">
+                <span className="dash-detail-icon">
+                  <FieldIcon title={selected.title} size={20} />
+                </span>
                 {selected.title} — 章ごとの進捗
                 <span className="dash-badge primary">{pct(selected.done, selected.chapters.length)}% 完了</span>
               </h2>
@@ -125,26 +132,29 @@ export default function DashboardPage() {
             </p>
           </header>
 
-          {selected.sections.map((section) => (
-            <div key={section.title || 'all'} className="dash-chapter-section">
-              {section.title && <h3 className="dash-chapter-section-title">{section.title}</h3>}
-              <ul className="dash-chapters">
-                {section.chapters.map(({ ch, status }) => (
-                  <li key={ch.id}>
-                    <Link
-                      to={chapterPath(ch)}
-                      className={`dash-chapter ${status}${ch.id === resume.id ? ' current' : ''}`}
-                      aria-current={ch.id === resume.id ? 'step' : undefined}
-                    >
-                      <span className="dash-chapter-num">{String(ch.number).padStart(2, '0')}</span>
-                      <span className="dash-chapter-title">{ch.title}</span>
-                      <StatusPill status={status} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="dash-detail-scroll">
+            {selected.sections.map((section) => (
+              <div key={section.title || 'all'} className="dash-chapter-section">
+                {section.title && <h3 className="dash-chapter-section-title">{section.title}</h3>}
+                <ul className="dash-chapters">
+                  {section.chapters.map(({ ch, status }) => (
+                    <li key={ch.id}>
+                      <Link
+                        to={chapterPath(ch)}
+                        className={`dash-chapter ${status}${ch.id === resume.id ? ' current' : ''}`}
+                        aria-current={ch.id === resume.id ? 'step' : undefined}
+                        title={`${ch.title}（${STATUS_TEXT[status]}）`}
+                      >
+                        <span className="dash-chapter-num">{String(ch.number).padStart(2, '0')}</span>
+                        <span className="dash-chapter-title">{ch.title}</span>
+                        <StatusPill status={status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* 周辺知識の全体状況：分野を見比べ、押すとその分野へ */}
@@ -165,8 +175,11 @@ export default function DashboardPage() {
                     className={`dash-overview-tile${selected.key === g.key ? ' selected' : ''}${value === 100 ? ' complete' : ''}`}
                     onClick={() => select(g.key)}
                     aria-pressed={selected.key === g.key}
+                    title={g.title}
                   >
-                    <span className="dash-overview-name">{g.title}</span>
+                    <span className="dash-overview-name">
+                      <span>{SHORT_TITLES[g.title] ?? g.title}</span>
+                    </span>
                     <span className="dash-overview-pct">{value}%</span>
                     <Bar value={value} />
                   </button>
@@ -182,25 +195,65 @@ export default function DashboardPage() {
 
 /* ---------- 部品 ---------- */
 
-function NavItem({
-  group,
-  selected,
-  onSelect,
-  icon,
-}: {
-  group: Group;
-  selected: boolean;
-  onSelect: (key: string) => void;
-  icon?: 'code';
-}) {
+/** 分野ごとのアイコン（SF Symbols 風の線画）。key は buildGroups の key ではなく分野名で引く */
+const FIELD_ICONS: Record<string, string[]> = {
+  TypeScript編: ['M8 8l-4 4 4 4', 'M16 8l4 4-4 4', 'M13.5 5l-3 14'],
+  開発の土台: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M7 10l3 2-3 2', 'M12.5 15H17'],
+  Webの基礎: [
+    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+    'M3 12h18',
+    'M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z',
+  ],
+  デザイン: [
+    'M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.9-.7-1.3-.7-2.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z',
+    'M7.5 11.5h.01',
+    'M10 7.5h.01',
+    'M14.5 7.5h.01',
+  ],
+  Webアプリ: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M3 9h18', 'M6 6.5h.01', 'M8.5 6.5h.01'],
+  データベース: [
+    'M12 3c3.9 0 7 1.3 7 3s-3.1 3-7 3-7-1.3-7-3 3.1-3 7-3z',
+    'M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6',
+    'M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  ],
+  公開と運用: ['M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5', 'M12 12v8', 'M9 15l3-3 3 3'],
+  ネイティブアプリ: ['M9 2.5h6a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z', 'M11 18.5h2'],
+  コンピュータの基礎知識: [
+    'M8.5 7h7A1.5 1.5 0 0 1 17 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 15.5v-7A1.5 1.5 0 0 1 8.5 7z',
+    'M10 10h4v4h-4z',
+    'M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4',
+  ],
+  AIの活用: ['M11 3l1.8 4.7 4.7 1.8-4.7 1.8L11 16l-1.8-4.7L4.5 9.5l4.7-1.8z', 'M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'],
+};
+/** 下の小さなタイルに入りきらない分野名の短縮形（正式名は title で出す） */
+const SHORT_TITLES: Record<string, string> = {
+  ネイティブアプリ: 'ネイティブ',
+  コンピュータの基礎知識: 'コンピュータ',
+};
+const FALLBACK_ICON = ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'];
+
+function FieldIcon({ title, size = 18 }: { title: string; size?: number }) {
+  return (
+    <svg className="dash-field-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      {(FIELD_ICONS[title] ?? FALLBACK_ICON).map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+function NavItem({ group, selected, onSelect }: { group: Group; selected: boolean; onSelect: (key: string) => void }) {
   const complete = group.done === group.chapters.length;
   return (
-    <button type="button" className={`dash-nav-item${selected ? ' selected' : ''}`} onClick={() => onSelect(group.key)} aria-pressed={selected}>
-      {icon ? (
-        <Icon name={icon} size={16} />
-      ) : (
-        <span className={`dash-nav-dot ${complete ? 'done' : group.done > 0 || group.learning > 0 ? 'learning' : 'todo'}`} aria-hidden="true" />
-      )}
+    <button
+      type="button"
+      className={`dash-nav-item${selected ? ' selected' : ''}`}
+      onClick={() => onSelect(group.key)}
+      aria-pressed={selected}
+    >
+      <span className={`dash-nav-icon ${complete ? 'done' : group.done > 0 || group.learning > 0 ? 'learning' : 'todo'}`}>
+        <FieldIcon title={group.title} size={16} />
+      </span>
       <span className="dash-nav-title">{group.title}</span>
       <span className={`dash-nav-count${complete ? ' complete' : ''}`}>
         {group.done}/{group.chapters.length}
@@ -245,7 +298,10 @@ type Group = {
 
 /** 左側に並べる単位：TypeScript編まるごと1つと、周辺知識編の分野（部）ごと */
 function buildGroups(p: ProgressState): Group[] {
-  const entry = (ch: ChapterMeta): Entry => ({ ch, status: chapterStatus(p, ch) });
+  const entry = (ch: ChapterMeta): Entry => ({
+    ch,
+    status: chapterStatus(p, ch),
+  });
   const make = (key: string, title: string, description: string, sections: { title: string; chapters: Entry[] }[]): Group => {
     const chapters = sections.flatMap((s) => s.chapters);
     return {
@@ -265,7 +321,10 @@ function buildGroups(p: ProgressState): Group[] {
       'ts',
       ts?.title ?? 'TypeScript編',
       ts?.description ?? '',
-      (ts?.parts ?? []).map((part) => ({ title: part.title, chapters: part.chapters.map(entry) })),
+      (ts?.parts ?? []).map((part) => ({
+        title: part.title,
+        chapters: part.chapters.map(entry),
+      })),
     ),
     ...(extra?.parts ?? []).map((part, i) =>
       make(`x${i + 1}`, part.title, `周辺知識編の「${part.title}」の分野です。`, [{ title: '', chapters: part.chapters.map(entry) }]),

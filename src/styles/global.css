@@ -2725,22 +2725,37 @@ pre {
   outline: 2px solid var(--c-nav-active);
   outline-offset: 1px;
 }
-.dash-nav-item .icon {
+.dash-field-icon {
+  display: block;
   flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.dash-nav-dot {
-  width: 8px;
-  height: 8px;
-  margin: 0 4px;
-  border-radius: 50%;
+/* 分野のアイコン：角の丸い小さな四角に入れ、進み具合で色を変える */
+.dash-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   flex-shrink: 0;
-  background: var(--c-tertiary);
+  background: var(--c-fill);
+  color: var(--c-muted);
 }
-.dash-nav-dot.learning {
+.dash-nav-icon.learning {
+  background: var(--c-primary-soft);
+  color: var(--c-primary-text);
+}
+.dash-nav-icon.done {
+  background: var(--c-ok-soft);
+  color: var(--c-ok-text);
+}
+.dash-nav-item.selected .dash-nav-icon {
   background: var(--c-primary);
-}
-.dash-nav-dot.done {
-  background: var(--c-ok);
+  color: var(--c-on-primary);
 }
 .dash-nav-title {
   flex: 1;
@@ -2854,6 +2869,15 @@ pre {
 }
 .dash-detail-title {
   scroll-margin-top: calc(var(--header-h) + 24px);
+}
+.dash-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-text);
 }
 .dash-detail-sub {
   margin: 4px 0 0;
@@ -2998,6 +3022,9 @@ pre {
   outline-offset: 1px;
 }
 .dash-overview-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex: 1;
   font-size: 12px;
   font-weight: 600;
@@ -3019,6 +3046,160 @@ pre {
 }
 .dash-overview-tile .dash-bar {
   height: 4px;
+}
+
+/* 1画面に収める（PC）：ダッシュボードを画面の高さちょうどにし、収まらない分だけ中でスクロールさせる。
+   とても低い画面では無理に詰めず、ふつうにページをスクロールさせる */
+@media (min-width: 901px) and (min-height: 600px) {
+  .dashboard {
+    height: calc(100svh - var(--header-h));
+    padding-top: 16px;
+    padding-bottom: 16px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .dash-inspector {
+    position: static;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 12px;
+    padding: 14px 12px 12px;
+  }
+  .dash-nav {
+    flex: 1;
+  }
+  .dash-nav-item {
+    min-height: 32px;
+    padding: 3px 8px;
+  }
+  .dash-nav-label {
+    margin-top: 8px;
+  }
+  .dash-total {
+    padding: 12px;
+  }
+  .dash-total-sub {
+    margin-top: 6px;
+  }
+  .dash-body {
+    min-height: 0;
+    gap: 12px;
+  }
+  .dash-resume {
+    padding: 14px 20px;
+  }
+  .dash-resume-title {
+    margin: 4px 0 2px;
+    font-size: 19px;
+  }
+  .dash-resume-goal {
+    font-size: 13px;
+  }
+  .dash-detail {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px 16px;
+  }
+  .dash-detail-head {
+    padding-bottom: 12px;
+    margin-bottom: 0;
+  }
+  .dash-detail-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 12px;
+    margin: 0 -6px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .dash-chapter-section + .dash-chapter-section {
+    margin-top: 8px;
+  }
+  .dash-chapter-section-title {
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  /* 章は3列・低めの行にして、TypeScript編（23章）もスクロールなしで見渡せるようにする */
+  .dash-chapters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px 6px;
+  }
+  .dash-chapter {
+    min-height: 30px;
+    padding: 3px 8px 3px 10px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .dash-pill {
+    padding: 1px 7px;
+  }
+  /* 再開バナー：ねらいはタイトルの横に1行で */
+  .dash-resume-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    margin-top: 4px;
+  }
+  .dash-resume-title {
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .dash-resume-goal {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 分野のタイル：名前は1行、その下に % とバー */
+  .dash-overview-tile {
+    padding: 7px 9px 8px;
+    gap: 2px;
+  }
+  .dash-overview-name {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .dash-overview-name > :last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dash-overview-pct {
+    font-size: 14px;
+  }
+}
+/* 低めの画面では、分野の説明文を省いて章の一覧に場所を譲る */
+@media (min-width: 901px) and (min-height: 600px) and (max-height: 820px) {
+  .dash-detail-sub {
+    display: none;
+  }
+  .dash-detail-head {
+    align-items: center;
+    padding-bottom: 10px;
+  }
+  .dashboard {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .dash-body {
+    gap: 10px;
+  }
+  .dash-resume {
+    padding: 10px 18px;
+  }
+  .dash-detail {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 600px) {
+  .dash-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* アカウントメニューのダッシュボードへのリンク */
