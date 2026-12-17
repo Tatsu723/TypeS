@@ -1,10 +1,9 @@
-import { Navigate, Link } from 'react-router';
+import { Navigate, Link, useSearchParams } from 'react-router';
 import { allChapters, chapterPath, editions } from '../content/curriculum';
 import type { ChapterMeta, ChapterStatus, EditionId } from '../content/types';
 import { chapterStatus, useProgress, type ProgressState } from '../progress/store';
 import { useAuth, type SyncStatus } from '../progress/sync';
-import { FieldIllustration } from './FieldIllustration';
-import { Icon, STATUS_TEXT } from './Layout';
+import { Icon, StatusIcon, STATUS_TEXT } from './Layout';
 import { usePageMeta } from './usePageMeta';
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
@@ -16,13 +15,14 @@ const SYNC_TEXT: Record<SyncStatus, string> = {
 
 /**
  * ログインした人のホーム（ダッシュボード）。
- * TypeScript編と周辺知識の9分野をタイル（Bento）に並べ、全体の地図として章ごとの進み具合を一度に見渡せるようにする。
- * PC では画面1つに収める。ログインしていない人は LP（/）へ戻す。
+ * 左の「インスペクター」で TypeScript編か周辺知識の分野を選ぶと、右にその章ごとの進み具合が出る（分割インスペクター型）。
+ * ログインしていない人は LP（/）へ戻す。
  */
 export default function DashboardPage() {
   usePageMeta('ダッシュボード');
   const auth = useAuth();
   const p = useProgress();
+  const [params, setParams] = useSearchParams();
 
   if (auth.status === 'loading') return <div className="loading">読み込み中…</div>;
   if (auth.status !== 'signed-in') return <Navigate to="/" replace />;
@@ -32,70 +32,117 @@ export default function DashboardPage() {
   const extras = groups.slice(1);
   const all = groups.flatMap((g) => g.chapters);
   const done = all.filter((c) => c.status === 'done').length;
-  const learning = all.filter((c) => c.status === 'learning').length;
   const exercises = exerciseStats(p);
+
   const resume = resumeChapter(p);
   const started = Object.keys(p.visited).length > 0 || exercises.solved > 0;
 
+  // 選ばれている分野。URL（?view=）に持たせて、章から戻ったときも同じ表示にする。指定がなければ「続きから」の章の分野
+  const view = params.get('view') ?? groupKeyOf(resume, groups);
+  const selected = groups.find((g) => g.key === view) ?? ts;
+  const select = (key: string) => {
+    setParams({ view: key }, { replace: true });
+    // 1列表示のときは、切り替わった一覧が画面の外にあるので、そこまで移動する
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      requestAnimationFrame(() => document.getElementById('dash-detail-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  };
+
   return (
     <div className="dashboard">
-      {/* 上の帯：あいさつ・全体の数字・続きから */}
-      <header className="dash-top">
-        <div className="dash-hello">
-          <h1 className="dash-title">{started ? `おかえりなさい、${auth.user.name}さん` : `ようこそ、${auth.user.name}さん`}</h1>
-          <p className={`dash-sync ${auth.sync}`}>
-            <span className="dash-sync-dot" aria-hidden="true" />
-            {SYNC_TEXT[auth.sync]}
+      {/* ---------- 左：インスペクター ---------- */}
+      <aside className="dash-inspector" aria-label="学習の全体像">
+        <section className="dash-total" aria-labelledby="dash-total-title">
+          <div className="dash-total-head">
+            <h2 id="dash-total-title">全体の学習進捗</h2>
+            <span className="dash-total-pct">{pct(done, all.length)}%</span>
+          </div>
+          <Bar value={pct(done, all.length)} label="全体の進捗" />
+          <p className="dash-total-sub">
+            <strong>{done}</strong> / {all.length} 章完了
           </p>
-        </div>
+          <p className="dash-total-sub">
+            練習問題 <strong>{exercises.solved}</strong> / {exercises.total} 問正解
+            {exercises.solved > 0 && <>（ヒントなし {exercises.noHint}問）</>}
+          </p>
+        </section>
 
-        <dl className="dash-stats">
-          <div className="dash-stat">
-            <dt>全体の学習進捗</dt>
-            <dd>
-              <span className="dash-stat-value">{pct(done, all.length)}%</span>
-              <Bar value={pct(done, all.length)} label="全体の進捗" />
-            </dd>
-          </div>
-          <div className="dash-stat">
-            <dt>完了した章</dt>
-            <dd>
-              <span className="dash-stat-value">{done}</span>
-              <span className="dash-stat-unit">/ {all.length}</span>
-            </dd>
-          </div>
-          <div className="dash-stat">
-            <dt>学習中の章</dt>
-            <dd>
-              <span className="dash-stat-value">{learning}</span>
-            </dd>
-          </div>
-          <div className="dash-stat">
-            <dt>練習問題</dt>
-            <dd>
-              <span className="dash-stat-value">{exercises.solved}</span>
-              <span className="dash-stat-unit">/ {exercises.total}問</span>
-            </dd>
-          </div>
-        </dl>
+        <nav className="dash-nav" aria-label="表示する分野">
+          <p className="dash-nav-label">中心に学ぶ</p>
+          <NavItem group={ts} selected={selected.key === ts.key} onSelect={select} />
+          <p className="dash-nav-label">周辺知識（{extras.length}分野）</p>
+          {extras.map((g) => (
+            <NavItem key={g.key} group={g} selected={selected.key === g.key} onSelect={select} />
+          ))}
+        </nav>
+      </aside>
 
-        <Link className="dash-resume-link" to={chapterPath(resume)}>
-          <span className="dash-resume-text">
-            <span className="dash-resume-label">
-              {started ? '続きから' : 'はじめから'}・{editionTitle(resume.edition)} {chapterLabel(resume)}
-            </span>
-            <span className="dash-resume-title">{resume.title}</span>
-          </span>
-          <Icon name="chevron" size={16} />
-        </Link>
-      </header>
+      {/* ---------- 右：内容 ---------- */}
+      <div className="dash-body">
+        {/* 上の帯：あいさつと、続きの章へのボタン */}
+        <section className="dash-card dash-resume" aria-labelledby="dash-title">
+          <div className="dash-resume-info">
+            <div className="dash-resume-head">
+              <h1 id="dash-title" className="dash-title">
+                {started ? `おかえりなさい、${auth.user.name}さん` : `ようこそ、${auth.user.name}さん`}
+              </h1>
+              <p className={`dash-sync ${auth.sync}`}>
+                <span className="dash-sync-dot" aria-hidden="true" />
+                {SYNC_TEXT[auth.sync]}
+              </p>
+            </div>
+            <p className="dash-resume-goal">
+              {started ? '前回の続き' : '最初の章'}：{editionTitle(resume.edition)} {chapterLabel(resume)}「{resume.title}」— {resume.goal}
+            </p>
+          </div>
+          <Link className="btn primary dash-resume-btn" to={chapterPath(resume)}>
+            {started ? '続きから再開' : '学びはじめる'}
+            <Icon name="chevron" size={16} />
+          </Link>
+        </section>
 
-      {/* 全体の地図：TypeScript編を大きく、周辺知識の9分野をそのまわりに */}
-      <div className="dash-bento">
-        <FieldCard group={ts} resumeId={resume.id} large />
-        {extras.map((g) => (
-          <FieldCard key={g.key} group={g} resumeId={resume.id} />
-        ))}
+        {/* 選んだ分野の、章ごとの進み具合 */}
+        <section className="dash-card dash-detail" aria-labelledby="dash-detail-title">
+          <header className="dash-detail-head">
+            <div>
+              <h2 id="dash-detail-title" className="dash-detail-title">
+                <span className="dash-detail-icon">
+                  <FieldIcon title={selected.title} size={20} />
+                </span>
+                {selected.title} — 章ごとの進捗
+                <span className="dash-badge primary">{pct(selected.done, selected.chapters.length)}% 完了</span>
+              </h2>
+              <p className="dash-detail-sub">{selected.description}</p>
+            </div>
+            <p className="dash-detail-count">
+              <strong>{selected.done}</strong> / {selected.chapters.length} 章
+            </p>
+          </header>
+
+          <div className="dash-detail-scroll">
+            {selected.sections.map((section) => (
+              <div key={section.title || 'all'} className="dash-chapter-section">
+                {section.title && <h3 className="dash-chapter-section-title">{section.title}</h3>}
+                <ul className="dash-chapters">
+                  {section.chapters.map(({ ch, status }) => (
+                    <li key={ch.id}>
+                      <Link
+                        to={chapterPath(ch)}
+                        className={`dash-chapter ${status}${ch.id === resume.id ? ' current' : ''}`}
+                        aria-current={ch.id === resume.id ? 'step' : undefined}
+                        title={`${ch.title}（${STATUS_TEXT[status]}）`}
+                      >
+                        <StatusIcon status={status} size={15} />
+                        <span className="dash-chapter-num">{String(ch.number).padStart(2, '0')}</span>
+                        <span className="dash-chapter-title">{ch.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -145,103 +192,37 @@ function FieldIcon({ title, size = 18 }: { title: string; size?: number }) {
   );
 }
 
-/** タイルの「何をやるのか」のひと言 */
-const FIELD_SUMMARY: Record<string, string> = {
-  開発の土台: 'ターミナルと Git で、開発の道具をそろえる',
-  Webの基礎: 'HTML・CSS とブラウザの仕組みを知る',
-  デザイン: '使いやすい画面を考え、Figma で形にする',
-  Webアプリ: '画面とサーバーをつないで、Webアプリを作る',
-  データベース: 'データを保存して、TypeScript から使う',
-  公開と運用: 'アプリを世界に公開し、安全に運用する',
-  ネイティブアプリ: 'Tauri でパソコンとスマホのアプリを作る',
-  コンピュータの基礎知識: 'CPU・OS・ネットワークの仕組みを知る',
-  AIの活用: 'AI と相談しながら、アプリを作り広げる',
-};
-
-function FieldCard({ group, resumeId, large = false }: { group: Group; resumeId: string; large?: boolean }) {
-  const total = group.chapters.length;
-  const status: ChapterStatus = group.done === total ? 'done' : group.done > 0 || group.learning > 0 ? 'learning' : 'todo';
-  const titleId = `dash-field-${group.key}`;
-  // タイルを押したら、その分野の続き（まだ終わっていない最初の章）へ
-  const next = group.chapters.find((c) => c.ch.id === resumeId) ?? group.chapters.find((c) => c.status !== 'done') ?? group.chapters[0];
-  const action = status === 'done' ? '復習する' : status === 'learning' ? '続ける' : '始める';
+function NavItem({ group, selected, onSelect }: { group: Group; selected: boolean; onSelect: (key: string) => void }) {
+  const complete = group.done === group.chapters.length;
   return (
-    <section
-      className={`dash-card dash-field ${status}${large ? ' large' : ''}`}
-      aria-labelledby={titleId}
-      title={large ? undefined : FIELD_SUMMARY[group.title]}
+    <button
+      type="button"
+      className={`dash-nav-item${selected ? ' selected' : ''}`}
+      onClick={() => onSelect(group.key)}
+      aria-pressed={selected}
     >
-      <Link className="dash-field-link" to={chapterPath(next.ch)} aria-describedby={`${titleId}-sum`}>
-        <span className="dash-field-art">
-          <FieldIllustration title={group.title} />
-        </span>
-        <span className="dash-field-text">
-          <span className="dash-field-head">
-            <span className="dash-field-badge">
-              <FieldIcon title={group.title} size={large ? 18 : 14} />
-            </span>
-            <h2 id={titleId} className="dash-field-title" title={group.title}>
-              {group.title}
-            </h2>
-            <span className="dash-field-action">
-              {action}
-              <Icon name="chevron" size={12} />
-            </span>
-          </span>
-          <span id={`${titleId}-sum`} className="dash-field-summary">
-            {large ? group.description : (FIELD_SUMMARY[group.title] ?? '')}
-          </span>
-        </span>
-      </Link>
-      {large ? (
-        <ul className="dash-parts">
-          {group.sections.map((section) => (
-            <li key={section.title} className="dash-part">
-              <span className="dash-part-title">{section.title}</span>
-              <Dots entries={section.chapters} resumeId={resumeId} />
-              <span className="dash-field-count">
-                {section.chapters.filter((c) => c.status === 'done').length}/{section.chapters.length}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="dash-field-progress">
-          <Dots entries={group.chapters} resumeId={resumeId} />
-          <span className="dash-field-count">
-            <strong>{group.done}</strong>/{total}章
-          </span>
-        </div>
-      )}
-    </section>
+      <span className={`dash-nav-icon ${complete ? 'done' : group.done > 0 || group.learning > 0 ? 'learning' : 'todo'}`}>
+        <FieldIcon title={group.title} size={16} />
+      </span>
+      <span className="dash-nav-title">{group.title}</span>
+      <span className={`dash-nav-count${complete ? ' complete' : ''}`}>
+        {group.done}/{group.chapters.length}
+      </span>
+    </button>
   );
 }
 
-/** 章ごとの進み具合を、名前を出さずに小さな印で並べる（押すとその章へ。章名は読み上げとツールチップで出す） */
-function Dots({ entries, resumeId }: { entries: Entry[]; resumeId: string }) {
+function Bar({ value, label }: { value: number; label?: string }) {
   return (
-    <ol className="dash-dots">
-      {entries.map(({ ch, status }) => {
-        const label = `${ch.edition === 'ts' ? '第' : ''}${ch.number}${ch.edition === 'ts' ? '章' : ''} ${ch.title}（${STATUS_TEXT[status]}）`;
-        return (
-          <li key={ch.id}>
-            <Link
-              to={chapterPath(ch)}
-              className={`dash-dot ${status}${ch.id === resumeId ? ' current' : ''}`}
-              aria-label={label}
-              title={label}
-              aria-current={ch.id === resumeId ? 'step' : undefined}
-            />
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Bar({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="dash-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+    <div
+      className="dash-bar"
+      role={label ? 'progressbar' : undefined}
+      aria-label={label}
+      aria-valuemin={label ? 0 : undefined}
+      aria-valuemax={label ? 100 : undefined}
+      aria-valuenow={label ? value : undefined}
+      aria-hidden={label ? undefined : true}
+    >
       <div style={{ width: `${value}%` }} />
     </div>
   );
@@ -295,6 +276,10 @@ function buildGroups(p: ProgressState): Group[] {
       make(`x${i + 1}`, part.title, `周辺知識編の「${part.title}」の分野です。`, [{ title: '', chapters: part.chapters.map(entry) }]),
     ),
   ];
+}
+
+function groupKeyOf(ch: ChapterMeta, groups: Group[]) {
+  return groups.find((g) => g.chapters.some((c) => c.ch.id === ch.id))?.key ?? 'ts';
 }
 
 /** 最後に開いた章（完了していれば、同じ編のその次の未完了の章）。何もなければ TypeScript編の最初の未完了の章 */
