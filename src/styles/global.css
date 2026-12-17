@@ -2578,17 +2578,18 @@ pre {
 
 /* ---------- ダッシュボード（ログイン後のホーム）：分割インスペクター型 ---------- */
 
-/* HIG の「グループ化された背景」：グレーの地に白いカードを並べる */
+/* HIG の「グループ化された背景」：グレーの地に白いカードを並べる。
+   画面に詰め込まず、ゆとりをもたせて縦にスクロールする */
 .app-content:has(> .dashboard) {
   background: var(--c-bg-soft);
 }
 .dashboard {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 16px 24px;
+  padding: 32px 32px 64px;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
 }
 .dash-card,
@@ -2617,8 +2618,8 @@ pre {
 .dash-badge {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
@@ -2638,15 +2639,17 @@ pre {
   stroke-linejoin: round;
 }
 
-/* 左：インスペクター */
+/* 左：インスペクター（スクロールしても残る） */
 .dash-inspector {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 12px 12px;
+  gap: 20px;
+  padding: 20px 16px;
 }
 .dash-total {
-  padding: 10px 12px;
+  padding: 16px;
   border-radius: var(--radius);
   background: var(--c-bg-soft);
 }
@@ -2654,7 +2657,7 @@ pre {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 .dash-total-head h2 {
   margin: 0;
@@ -2663,28 +2666,28 @@ pre {
   color: var(--c-muted);
 }
 .dash-total-pct {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--c-primary-text);
   font-variant-numeric: tabular-nums;
 }
 .dash-total-sub {
-  margin: 6px 0 0;
-  font-size: 12px;
+  margin: 10px 0 0;
+  font-size: 13px;
   color: var(--c-muted);
   font-variant-numeric: tabular-nums;
 }
 .dash-total-sub strong {
   color: var(--c-text);
-  font-size: 13px;
+  font-size: 14px;
 }
 .dash-nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .dash-nav-label {
-  margin: 6px 8px 2px;
+  margin: 16px 10px 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--c-muted);
@@ -2695,10 +2698,10 @@ pre {
 .dash-nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  min-height: 32px;
-  padding: 2px 8px;
+  min-height: 40px;
+  padding: 4px 10px;
   border: none;
   border-radius: var(--radius-s);
   background: none;
@@ -2725,9 +2728,9 @@ pre {
 .dash-nav-icon {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   flex-shrink: 0;
   background: var(--c-fill);
   color: var(--c-muted);
@@ -2786,14 +2789,14 @@ pre {
 .dash-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 24px;
   min-width: 0;
 }
 .dash-resume {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 12px 14px 12px 20px;
+  gap: 24px;
+  padding: 24px 28px;
   background: linear-gradient(90deg, var(--c-primary-soft), var(--c-bg-elevated) 70%);
 }
 .dash-resume-info {
@@ -2804,44 +2807,42 @@ pre {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: 4px 16px;
 }
 .dash-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.35;
 }
 .dash-resume-goal {
-  margin: 2px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--c-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .dash-resume-btn {
   flex-shrink: 0;
   gap: 4px;
 }
 .dash-detail {
-  padding: 16px 20px;
+  padding: 28px 32px 32px;
 }
 .dash-detail-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
-  padding-bottom: 12px;
+  padding-bottom: 20px;
   border-bottom: 1px solid var(--c-separator);
 }
 .dash-detail-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.35;
   scroll-margin-top: calc(var(--header-h) + 24px);
@@ -2849,15 +2850,16 @@ pre {
 .dash-detail-icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--c-primary-soft);
   color: var(--c-primary-text);
 }
 .dash-detail-sub {
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--c-muted);
 }
 .dash-detail-count {
@@ -2868,39 +2870,41 @@ pre {
   font-variant-numeric: tabular-nums;
 }
 .dash-detail-count strong {
-  font-size: 20px;
+  font-size: 22px;
   color: var(--c-text);
 }
 .dash-detail-scroll {
-  padding-top: 12px;
+  padding-top: 24px;
 }
 .dash-chapter-section + .dash-chapter-section {
-  margin-top: 10px;
+  margin-top: 28px;
 }
 .dash-chapter-section-title {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--c-muted);
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text);
 }
+/* 章は大きめの行で2列にとどめ、一度に目に入る文字を減らす */
 .dash-chapters {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
 }
 .dash-chapter {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 4px 8px 4px 10px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
   border: 1px solid var(--c-separator);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius);
   color: var(--c-text);
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .dash-chapter:hover {
   background: var(--c-hover);
@@ -2911,7 +2915,7 @@ pre {
   outline-offset: 1px;
 }
 .dash-chapter.done {
-  background: color-mix(in srgb, var(--c-primary-soft) 55%, transparent);
+  background: color-mix(in srgb, var(--c-ok-soft) 50%, transparent);
 }
 .dash-chapter.current {
   border-color: var(--c-primary);
@@ -2923,244 +2927,16 @@ pre {
   flex-shrink: 0;
 }
 .dash-chapter-num {
-  width: 18px;
   flex-shrink: 0;
-  font-size: 12px;
+  min-width: 20px;
+  font-size: 13px;
   color: var(--c-muted);
   font-variant-numeric: tabular-nums;
 }
 .dash-chapter-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.dash-pill {
-  flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--c-fill);
-  color: var(--c-muted);
-}
-.dash-pill.done {
-  background: var(--c-ok-soft);
-  color: var(--c-ok-text);
-}
-.dash-pill.learning {
-  background: var(--c-warn-soft);
-  color: var(--c-warn);
-}
-
-/* 1画面に収める（PC）：LP と同じく、ヘッダー・本文・1行のフッターを縦に並べて画面の高さちょうどにする。
-   左の一覧も右の章も、ふつうの大きさの画面ならスクロールなしで全部見える。
-   それより低い画面では、収まらない分だけそれぞれの中でスクロールさせる */
-@media (min-width: 901px) and (min-height: 560px) {
-  .app:has(.dashboard) {
-    display: flex;
-    flex-direction: column;
-    height: 100svh;
-    overflow: hidden;
-  }
-  .app:has(.dashboard) .app-body {
-    flex: 1;
-    min-height: 0;
-  }
-  .app-main:has(.dashboard) {
-    min-height: 0;
-    height: 100%;
-  }
-  .app-content:has(> .dashboard) {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .dashboard {
-    flex: 1;
-    width: 100%;
-    min-height: 0;
-    box-sizing: border-box;
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .dash-inspector {
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .dash-nav {
-    flex: 1;
-  }
-  .dash-body {
-    min-height: 0;
-  }
-  .dash-detail {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .dash-detail-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin: 0 -6px;
-    padding: 12px 6px 0;
-  }
-}
-/* 低めの画面では、余白と行を詰め、分野の説明文を省く */
-@media (min-width: 901px) and (min-height: 560px) and (max-height: 820px) {
-  .dashboard {
-    padding-top: 12px;
-    padding-bottom: 12px;
-    gap: 12px;
-  }
-  .dash-inspector {
-    gap: 8px;
-    padding: 12px 10px 10px;
-  }
-  .dash-total-sub {
-    margin-top: 4px;
-  }
-  .dash-nav-item {
-    min-height: 29px;
-  }
-  .dash-nav-icon {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-  }
-  .dash-detail {
-    padding: 12px 18px;
-  }
-  .dash-detail-sub {
-    display: none;
-  }
-  .dash-detail-head {
-    padding-bottom: 10px;
-  }
-  .dash-chapters {
-    gap: 5px 6px;
-  }
-  .dash-chapter {
-    min-height: 30px;
-    padding-top: 3px;
-    padding-bottom: 3px;
-  }
-  .dash-chapter-section + .dash-chapter-section {
-    margin-top: 8px;
-  }
-  .dash-chapter-section-title {
-    margin-bottom: 4px;
-  }
-}
-@media (min-width: 901px) and (min-height: 560px) and (max-height: 740px) {
-  .dash-inspector {
-    gap: 6px;
-    padding: 10px 10px 8px;
-  }
-  .dash-sync {
-    padding-top: 6px;
-  }
-  .dash-total {
-    padding: 8px 12px;
-  }
-  .dash-nav-item {
-    min-height: 27px;
-  }
-}
-/* さらに低い画面（ノートPCなど）：もう一段詰める */
-@media (min-width: 901px) and (min-height: 560px) and (max-height: 780px) {
-  .dashboard {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    gap: 10px;
-  }
-  .dash-body {
-    gap: 10px;
-  }
-  .dash-resume {
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-  .dash-title {
-    font-size: 16px;
-  }
-  .dash-resume-btn {
-    min-height: 36px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  .dash-total {
-    padding: 8px 12px;
-  }
-  .dash-total-head {
-    margin-bottom: 4px;
-  }
-  .dash-total-sub {
-    margin-top: 3px;
-  }
-  .dash-nav-item {
-    min-height: 27px;
-  }
-  .dash-nav-label {
-    margin-top: 4px;
-  }
-  .dash-detail {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-  .dash-detail-icon {
-    width: 28px;
-    height: 28px;
-  }
-  .dash-detail-title {
-    font-size: 17px;
-  }
-  .dash-detail-head {
-    padding-bottom: 8px;
-  }
-  .dash-detail-scroll {
-    padding-top: 8px;
-  }
-  .dash-chapter {
-    min-height: 28px;
-    padding-top: 2px;
-    padding-bottom: 2px;
-  }
-  .dash-chapter-section + .dash-chapter-section {
-    margin-top: 6px;
-  }
-}
-@media (min-width: 901px) and (min-height: 560px) and (max-height: 740px) {
-  .dash-inspector {
-    gap: 6px;
-    padding-top: 10px;
-    padding-bottom: 8px;
-  }
-  .dash-nav-item {
-    min-height: 25px;
-  }
-  .dash-nav-icon {
-    width: 20px;
-    height: 20px;
-  }
-  .dash-chapter {
-    min-height: 26px;
-  }
-  .dash-chapters {
-    gap: 4px 6px;
-  }
-}
-
-/* 広い画面では章を4列にして、TypeScript編（23章）もスクロールなしで見渡せるようにする */
-@media (min-width: 1200px) {
-  .dash-chapters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 /* アカウントメニューのダッシュボードへのリンク */
 .account-dashboard {
   display: flex;
@@ -3181,6 +2957,11 @@ pre {
 @media (max-width: 900px) {
   .dashboard {
     grid-template-columns: minmax(0, 1fr);
+    padding: 24px 24px 48px;
+    gap: 20px;
+  }
+  .dash-inspector {
+    position: static;
   }
   /* 1列のときは、あいさつと続きからを一番上に */
   .dash-body {
@@ -3189,30 +2970,28 @@ pre {
   .dash-resume {
     order: -1;
   }
-  .dash-chapters {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 @media (max-width: 640px) {
   .dashboard {
-    padding: 16px 16px 32px;
+    padding: 16px 16px 40px;
+    gap: 16px;
+  }
+  .dash-chapters {
+    grid-template-columns: minmax(0, 1fr);
   }
   .dash-detail {
-    padding: 16px;
+    padding: 20px;
   }
   .dash-detail-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
   }
   .dash-resume {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
-    padding: 16px;
-  }
-  .dash-resume-goal {
-    white-space: normal;
+    gap: 16px;
+    padding: 20px;
   }
   .dash-resume-btn {
     justify-content: center;
